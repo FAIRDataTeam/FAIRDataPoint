@@ -1,0 +1,70 @@
+/**
+ * The MIT License
+ * Copyright © 2017 FAIR Data Team
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+package org.fairdatateam.fairdatapoint.security;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.http.client.FilteredHostException;
+import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
+import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringJUnitConfig(RestClientSecurityConfig.class)
+@ImportAutoConfiguration({HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class})
+public class RestClientSecurityConfigTest {
+
+    private final RestClient restClient;
+
+    @Autowired
+    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
+    public RestClientSecurityConfigTest(RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            // loopback, private, and multicast IPs (https://datatracker.ietf.org/doc/html/rfc1918 and rfc6761)
+            "http://localhost", "http://10.0.0.1", "http://172.16.0.1", "http://192.168.0.1", "http://224.0.0.1"
+    })
+    void clientRejectsPrivateIPs(String privateUrl) {
+        assertThrows(FilteredHostException.class, () -> {
+            restClient.get().uri(privateUrl).retrieve().body(String.class);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ftp://example.org", "file://localhost/tmp/test", "file:///tmp/test"})
+    void clientRejectsNonHttpProtocols(String nonHttpUrl) {
+        // this is actually default RestClient behavior, regardless of RestClientSecurityConfig, but we'll keep it here
+        assertThrows(ResourceAccessException.class, () -> {
+            restClient.get().uri(nonHttpUrl).retrieve().body(String.class);
+        });
+
+    }
+}
