@@ -22,9 +22,11 @@
  */
 package org.fairdatateam.fairdatapoint.security;
 
+import org.fairdatateam.fairdatapoint.Profiles;
 import org.springframework.boot.http.client.InetAddressFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 
 /**
  * Configures IP address filtering for all auto-configured HTTP client builders (in our case for {@code RestClient}).
@@ -32,6 +34,7 @@ import org.springframework.context.annotation.Configuration;
  * @see <a href="https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering">
  * Spring Boot IO docs: Calling REST Services</a>
  */
+@Profile(Profiles.NON_TESTING)
 @Configuration(proxyBeanMethods = false)
 public class RestClientSecurityConfig {
     @Bean
