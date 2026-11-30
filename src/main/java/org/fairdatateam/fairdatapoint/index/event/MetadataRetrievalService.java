@@ -42,6 +42,7 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.RDFParser;
 import org.eclipse.rdf4j.rio.Rio;
 import org.eclipse.rdf4j.rio.helpers.StatementCollector;
+import org.springframework.boot.http.client.FilteredHostException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,6 @@ import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
 import java.io.StringReader;
-import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -60,8 +60,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
-import static org.fairdatateam.fairdatapoint.common.util.SafeUrlValidator.isSafeHttpUrl;
 
 @Slf4j
 @Service
@@ -140,11 +138,8 @@ public class MetadataRetrievalService {
     public Exchange retrieveRepositoryMetadata(String clientUrl) {
         final Exchange exchange = new Exchange(ExchangeDirection.OUTGOING);
         try {
-            // validate URL
+            // validate URL (RestClient only allows HTTP(S) and RestClientSecurityConfig filters allowable IP addresses)
             final URI clientURI = new URI(clientUrl);
-            if (!isSafeHttpUrl(clientURI.toURL())) {
-                throw new IllegalArgumentException("Unsafe URL");
-            }
             // execute request (blocking)
             restClient.method(HttpMethod.GET)
                     .uri(clientURI)
@@ -164,10 +159,10 @@ public class MetadataRetrievalService {
                         return exchange.getResponse().getBody();
                     });
         }
-        catch (URISyntaxException | MalformedURLException | IllegalArgumentException | ResourceAccessException e) {
-            log.error("Metadata retrieval failed", e);
+        catch (FilteredHostException | ResourceAccessException | URISyntaxException exception) {
+            log.error("Metadata retrieval failed", exception);
             exchange.setState(ExchangeState.Failed);
-            exchange.setError(e.getMessage());
+            exchange.setError(exception.getMessage());
         }
         return exchange;
     }
