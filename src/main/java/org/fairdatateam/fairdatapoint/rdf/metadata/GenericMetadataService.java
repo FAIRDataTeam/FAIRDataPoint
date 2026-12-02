@@ -167,14 +167,23 @@ public class GenericMetadataService implements MetadataService {
         try {
             final Model metadata = read(uri);
 
-            // Delete all children
+            // Delete all children. Several child entries may share a relation (e.g. dcat:dataset
+            // for Datasets and for a resource type whose schema extends Dataset), and getChildren()
+            // selects by relation only. So the same child can be reached more than once, and via
+            // the entry for a different resource definition. Delete each child once, with its own
+            // resource definition; deleting it twice used to fail and leave the parent undeletable.
+            // A link to a child that no longer exists (e.g. left behind by such a failed delete)
+            // is skipped: there is nothing left to delete, and the link goes with the parent.
+            final Set<IRI> deletedChildren = new HashSet<>();
             for (ResourceDefinitionChild child : rd.getChildren()) {
                 final String childRdUuid = child.getResourceDefinitionUuid();
                 final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(childRdUuid);
                 if (rdChild != null) {
                     final List<IRI> children = getChildren(metadata, i(child.getRelationUri()));
                     for (IRI childUri : children) {
-                        delete(childUri, rdChild);
+                        if (deletedChildren.add(childUri) && exists(childUri)) {
+                            delete(childUri, resolveChildDefinition(rd, childUri, rdChild));
+                        }
                     }
                 }
             }
@@ -199,6 +208,39 @@ public class GenericMetadataService implements MetadataService {
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
+        }
+    }
+
+    private boolean exists(IRI uri) {
+        try {
+            read(uri);
+            return true;
+        }
+        catch (ResourceNotFoundException exception) {
+            return false;
+        }
+        catch (MetadataServiceException exception) {
+            // Not a missing record: let delete() run and report the real problem
+            return true;
+        }
+    }
+
+    /**
+     * Finds the resource definition of a child that is about to be deleted. The child's own
+     * definition (from its URL prefix) is used if it is one of the parent's child definitions;
+     * otherwise the definition of the child entry that reached it.
+     */
+    private ResourceDefinition resolveChildDefinition(
+            ResourceDefinition rd, IRI childUri, ResourceDefinition fallback
+    ) {
+        try {
+            final ResourceDefinition byUrl = resourceDefinitionService.getByUrl(childUri.stringValue());
+            final boolean isChildDefinition = rd.getChildren().stream()
+                    .anyMatch(child -> child.getResourceDefinitionUuid().equals(byUrl.getUuid()));
+            return isChildDefinition ? byUrl : fallback;
+        }
+        catch (ResourceNotFoundException exception) {
+            return fallback;
         }
     }
 
