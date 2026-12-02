@@ -38,7 +38,7 @@ import org.springframework.web.client.RestClient;
 import static org.junit.jupiter.api.Assertions.*;
 
 // use a non-testing profile to make sure the RestClientSecurityConfig is loaded
-@ActiveProfiles(Profiles.DEVELOPMENT)
+@ActiveProfiles(Profiles.PRODUCTION)
 @SpringJUnitConfig(RestClientSecurityConfig.class)
 @ImportAutoConfiguration({HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class})
 public class RestClientSecurityConfigTest {
