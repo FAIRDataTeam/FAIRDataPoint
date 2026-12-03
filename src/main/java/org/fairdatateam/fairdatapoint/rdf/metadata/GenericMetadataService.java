@@ -211,9 +211,12 @@ public class GenericMetadataService implements MetadataService {
         }
     }
 
-    private boolean exists(IRI uri) {
+    /**
+     * Returns true if the specified resource URI exists in the triple store.
+     */
+    private boolean exists(IRI resourceUri) {
         try {
-            read(uri);
+            read(resourceUri);
             return true;
         }
         catch (ResourceNotFoundException exception) {
