@@ -44,7 +44,7 @@ public class ResourceDefinitionFixtures {
                 List.of(new ContainerDefinition(
                         KnownUUIDs.RD_CATALOG_UUID,
                         FDP.METADATACATALOG.stringValue(),
-                        new ResourceDefinitionChildListView(
+                        new ContainerDefinitionListView(
                                 "Catalogs",
                                 DCAT.THEME_TAXONOMY.stringValue(),
                                 List.of()
@@ -63,7 +63,7 @@ public class ResourceDefinitionFixtures {
                 List.of(new ContainerDefinition(
                         KnownUUIDs.RD_DATASET_UUID,
                         DCAT.HAS_DATASET.stringValue(),
-                        new ResourceDefinitionChildListView(
+                        new ContainerDefinitionListView(
                                 "Datasets",
                                 DCAT.THEME.stringValue(),
                                 List.of()
@@ -82,8 +82,8 @@ public class ResourceDefinitionFixtures {
                 List.of(new ContainerDefinition(
                         KnownUUIDs.RD_DISTRIBUTION_UUID,
                         DCAT.HAS_DISTRIBUTION.stringValue(),
-                        new ResourceDefinitionChildListView("Distributions", null, List.of(
-                                new ResourceDefinitionChildListViewMetadata(
+                        new ContainerDefinitionListView("Distributions", null, List.of(
+                                new ContainerDefinitionListViewMetadata(
                                         "Media Type",
                                         DCAT.MEDIA_TYPE.stringValue()
                                 )

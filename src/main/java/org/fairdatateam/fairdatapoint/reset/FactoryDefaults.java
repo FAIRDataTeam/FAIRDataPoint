@@ -153,7 +153,7 @@ public class FactoryDefaults {
                             .resourceDefinitionUuid(KnownUUIDs.RD_CATALOG_UUID)
                             .relationUri(FDP.METADATACATALOG.stringValue())
                             .listView(
-                                    ResourceDefinitionChildListView.builder()
+                                    ContainerDefinitionListView.builder()
                                             .title("Catalogs")
                                             .tagsUri(DCAT.THEME_TAXONOMY.stringValue())
                                             .metadata(List.of())
@@ -174,7 +174,7 @@ public class FactoryDefaults {
                             .resourceDefinitionUuid(KnownUUIDs.RD_DATASET_UUID)
                             .relationUri(DCAT.HAS_DATASET.stringValue())
                             .listView(
-                                    ResourceDefinitionChildListView.builder()
+                                    ContainerDefinitionListView.builder()
                                             .title("Datasets")
                                             .tagsUri(DCAT.THEME.stringValue())
                                             .metadata(List.of())
@@ -195,11 +195,11 @@ public class FactoryDefaults {
                             .resourceDefinitionUuid(KnownUUIDs.RD_DISTRIBUTION_UUID)
                             .relationUri(DCAT.HAS_DISTRIBUTION.stringValue())
                             .listView(
-                                    ResourceDefinitionChildListView.builder()
+                                    ContainerDefinitionListView.builder()
                                             .title("Distributions")
                                             .tagsUri(null)
                                             .metadata(List.of(
-                                                    new ResourceDefinitionChildListViewMetadata(
+                                                    new ContainerDefinitionListViewMetadata(
                                                             "Media Type",
                                                             DCAT.MEDIA_TYPE.stringValue()
                                                     )

@@ -51,6 +51,6 @@ public class ContainerDefinition {
     private String relationUri;
 
     @Valid
-    private ResourceDefinitionChildListView listView;
+    private ContainerDefinitionListView listView;
 
 }

@@ -22,28 +22,22 @@
  */
 package org.fairdatateam.fairdatapoint.resource;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.fairdatateam.fairdatapoint.common.util.ValidIri;
-
-import java.util.List;
 
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 @EqualsAndHashCode
-@Builder(toBuilder = true)
-public class ResourceDefinitionChildListView {
+public class ContainerDefinitionListViewMetadata {
 
     @NotBlank
     private String title;
 
+    @NotBlank
     @ValidIri
-    private String tagsUri;
-
-    @Valid
-    private List<ResourceDefinitionChildListViewMetadata> metadata;
+    private String propertyUri;
 
 }
