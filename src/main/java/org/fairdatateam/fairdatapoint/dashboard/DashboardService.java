@@ -70,14 +70,14 @@ public class DashboardService {
             IRI metadataUri, Model model, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
         final List<DashboardItemDTO> children = new ArrayList<>();
-        for (ContainerDefinition rdChild : resourceDefinition.getChildren()) {
-            final IRI relationUri = i(rdChild.getRelationUri());
-            for (Value childUri : getObjectsBy(model, metadataUri, relationUri)) {
+        for (ContainerDefinition container : resourceDefinition.getChildren()) {
+            final IRI memberRelationUri = i(container.getRelationUri());
+            for (Value childUri : getObjectsBy(model, metadataUri, memberRelationUri)) {
                 final IRI childIri = i(childUri.stringValue());
                 final DashboardItemDTO child = getDashboardItem(
                         childIri,
                         metadataService.read(childIri),
-                        resourceDefinitionCache.getByUuid(rdChild.getResourceDefinitionUuid())
+                        resourceDefinitionCache.getByUuid(container.getResourceDefinitionUuid())
                 );
                 children.add(child);
             }
