@@ -76,13 +76,13 @@ public class GenericMetadataService implements MetadataService {
 
     @Override
     public Model create(
-            Model metadata, IRI uri, ResourceDefinition resourceDefinition
+            Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
         if (!resourceDefinition.isRoot()) {
             // 1. Check permissions
-            final String parentId = Optional.ofNullable(getParent(metadata))
+            final String parentUri = Optional.ofNullable(getParent(resourceMetadata))
                     .orElseThrow(() -> new ValidationException("Metadata has no parent")).stringValue();
-            if (!(getMemberService().checkPermission(parentId, Metadata.class, BasePermission.CREATE)
+            if (!(getMemberService().checkPermission(parentUri, Metadata.class, BasePermission.CREATE)
                     || getMemberService().checkRole(UserRole.ADMIN))) {
                 throw new ForbiddenException("You are not allowed to create a new entry");
             }
@@ -90,13 +90,13 @@ public class GenericMetadataService implements MetadataService {
 
         // 2. Store
         try {
-            metadataValidator.validate(metadata, uri, resourceDefinition);
-            metadataEnhancer.enhance(metadata, uri, resourceDefinition);
-            metadataRdfRepository.save(new ArrayList<>(metadata), uri);
-            updateParentChain(metadata, uri, resourceDefinition);
-            addPermissions(uri);
-            addState(uri);
-            return metadata;
+            metadataValidator.validate(resourceMetadata, resourceUri, resourceDefinition);
+            metadataEnhancer.enhance(resourceMetadata, resourceUri, resourceDefinition);
+            metadataRdfRepository.save(new ArrayList<>(resourceMetadata), resourceUri);
+            updateParentChain(resourceMetadata, resourceUri, resourceDefinition);
+            addPermissions(resourceUri);
+            addState(resourceUri);
+            return resourceMetadata;
         }
         catch (RdfRepositoryException exception) {
             throw new MetadataServiceException(exception.getMessage());
@@ -135,23 +135,23 @@ public class GenericMetadataService implements MetadataService {
 
     @Override
     @PreAuthorize("""
-            hasPermission(#uri.stringValue(),
+            hasPermission(#resourceUri.stringValue(),
             T(org.fairdatateam.fairdatapoint.rdf.metadata.Metadata).getName(), 'WRITE')
             or hasRole('ADMIN')
             """)
     public Model update(
-            Model metadata, IRI uri, ResourceDefinition resourceDefinition, boolean validate
+            Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition, boolean validate
     ) throws MetadataServiceException {
         try {
             if (validate) {
-                metadataValidator.validate(metadata, uri, resourceDefinition);
+                metadataValidator.validate(resourceMetadata, resourceUri, resourceDefinition);
             }
-            final Model oldMetadata = read(uri);
-            metadataEnhancer.enhance(metadata, uri, resourceDefinition, oldMetadata);
-            metadataRdfRepository.remove(uri);
-            metadataRdfRepository.save(new ArrayList<>(metadata), uri);
-            updateParentChain(metadata, uri, resourceDefinition);
-            return metadata;
+            final Model oldResourceMetadata = read(resourceUri);
+            metadataEnhancer.enhance(resourceMetadata, resourceUri, resourceDefinition, oldResourceMetadata);
+            metadataRdfRepository.remove(resourceUri);
+            metadataRdfRepository.save(new ArrayList<>(resourceMetadata), resourceUri);
+            updateParentChain(resourceMetadata, resourceUri, resourceDefinition);
+            return resourceMetadata;
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
