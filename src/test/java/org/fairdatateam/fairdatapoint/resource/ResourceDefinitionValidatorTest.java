@@ -134,23 +134,23 @@ public class ResourceDefinitionValidatorTest {
 
     @Test
     public void nonExistingChild() {
-        // GIVEN: Prepare reqDto
-        ResourceDefinition reqDto = resourceDefinitionFixtures.ontologyDefinition();
-        ContainerDefinition child = new ContainerDefinition("nonExistingChild", "", null);
-        reqDto.setChildren(List.of(child));
+        // GIVEN: Prepare resource
+        ResourceDefinition resourceDefinition = resourceDefinitionFixtures.ontologyDefinition();
+        ContainerDefinition invalidContainer = new ContainerDefinition("nonExistingChild", "", null);
+        resourceDefinition.setChildren(List.of(invalidContainer));
 
         // AND: Prepare database
-        when(resourceDefinitionRepository.findByName(reqDto.getName()))
+        when(resourceDefinitionRepository.findByName(resourceDefinition.getName()))
                 .thenReturn(Optional.empty());
-        when(resourceDefinitionRepository.findByUrlPrefix(reqDto.getUrlPrefix()))
+        when(resourceDefinitionRepository.findByUrlPrefix(resourceDefinition.getUrlPrefix()))
                 .thenReturn(Optional.empty());
-        when(resourceDefinitionCache.getByUuid(child.getResourceDefinitionUuid()))
+        when(resourceDefinitionCache.getByUuid(invalidContainer.getResourceDefinitionUuid()))
                 .thenReturn(null);
 
         // WHEN:
         ValidationException exception = assertThrows(
                 ValidationException.class,
-                () -> resourceDefinitionValidator.validate(reqDto)
+                () -> resourceDefinitionValidator.validate(resourceDefinition)
         );
 
         // THEN:
@@ -159,32 +159,32 @@ public class ResourceDefinitionValidatorTest {
 
     @Test
     public void existingDependencyCycle() {
-        // GIVEN: Prepare reqDto and resource definitions
-        ResourceDefinition rdRepository = resourceDefinitionFixtures.fdpDefinition();
-        ResourceDefinition reqDto = resourceDefinitionFixtures.catalogDefinition();
-        ResourceDefinition rdDataset = resourceDefinitionFixtures.datasetDefinition();
+        // GIVEN: Prepare resource definitions
+        ResourceDefinition fdpDefinition = resourceDefinitionFixtures.fdpDefinition();
+        ResourceDefinition catalogDefinition = resourceDefinitionFixtures.catalogDefinition();
+        ResourceDefinition datasetDefinition = resourceDefinitionFixtures.datasetDefinition();
 
-        ContainerDefinition rdDatasetChild = new ContainerDefinition(rdRepository.getUuid(), "", null);
-        rdDataset.setChildren(List.of(rdDatasetChild));
+        ContainerDefinition invalidContainer = new ContainerDefinition(fdpDefinition.getUuid(), "", null);
+        datasetDefinition.setChildren(List.of(invalidContainer));
 
         // AND: Prepare database
-        when(resourceDefinitionRepository.findByName(reqDto.getName()))
+        when(resourceDefinitionRepository.findByName(catalogDefinition.getName()))
                 .thenReturn(Optional.empty());
-        when(resourceDefinitionRepository.findByUrlPrefix(reqDto.getUrlPrefix()))
+        when(resourceDefinitionRepository.findByUrlPrefix(catalogDefinition.getUrlPrefix()))
                 .thenReturn(Optional.empty());
-        when(resourceDefinitionCache.getByUuid(rdRepository.getUuid()))
-                .thenReturn(rdRepository);
-        when(resourceDefinitionCache.getByUuid(rdDataset.getUuid()))
-                .thenReturn(rdDataset);
+        when(resourceDefinitionCache.getByUuid(fdpDefinition.getUuid()))
+                .thenReturn(fdpDefinition);
+        when(resourceDefinitionCache.getByUuid(datasetDefinition.getUuid()))
+                .thenReturn(datasetDefinition);
 
         // WHEN:
         ValidationException exception = assertThrows(
                 ValidationException.class,
-                () -> resourceDefinitionValidator.validate(reqDto)
+                () -> resourceDefinitionValidator.validate(catalogDefinition)
         );
 
         // THEN:
-        assertThat(exception.getMessage(), is(equalTo("Detect dependency cycle through child")));
+        assertThat(exception.getMessage(), is(equalTo("Detected dependency cycle through child")));
     }
 
 }
