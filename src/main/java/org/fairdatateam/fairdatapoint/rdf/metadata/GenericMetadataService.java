@@ -231,16 +231,17 @@ public class GenericMetadataService implements MetadataService {
      * otherwise the definition of the child entry that reached it.
      */
     private ResourceDefinition resolveChildDefinition(
-            ResourceDefinition rd, IRI childUri, ResourceDefinition fallback
+            ResourceDefinition parentDefinition, IRI childUri, ResourceDefinition childDefinitionFallback
     ) {
         try {
-            final ResourceDefinition byUrl = resourceDefinitionService.getByUrl(childUri.stringValue());
-            final boolean isChildDefinition = rd.getChildren().stream()
-                    .anyMatch(child -> child.getResourceDefinitionUuid().equals(byUrl.getUuid()));
-            return isChildDefinition ? byUrl : fallback;
+            final ResourceDefinition childDefinition = resourceDefinitionService.getByUrl(childUri.stringValue());
+            final boolean isChildOfParent = parentDefinition.getChildren().stream().anyMatch(
+                    container -> container.getResourceDefinitionUuid().equals(childDefinition.getUuid())
+            );
+            return isChildOfParent ? childDefinition : childDefinitionFallback;
         }
         catch (ResourceNotFoundException exception) {
-            return fallback;
+            return childDefinitionFallback;
         }
     }
 
