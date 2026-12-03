@@ -168,11 +168,11 @@ public class GenericController {
         abortIfUserCannotAccessResource(entityUri);
 
         // 5. Filter children
-        for (ContainerDefinition rdChild : rd.getChildren()) {
-            final IRI relationUri = i(rdChild.getRelationUri());
-            for (Value childUri : getObjectsBy(entity, entityUri, relationUri)) {
+        for (ContainerDefinition container : rd.getChildren()) {
+            final IRI memberRelationUri = i(container.getRelationUri());
+            for (Value childUri : getObjectsBy(entity, entityUri, memberRelationUri)) {
                 if (!userCanAccessResource(i(childUri))) {
-                    resultRdf.remove(entityUri, relationUri, childUri);
+                    resultRdf.remove(entityUri, memberRelationUri, childUri);
                 }
             }
         }
@@ -210,8 +210,8 @@ public class GenericController {
         final RDFFormat rdfContentType = getRdfContentType(contentType);
         final Model oldDto = read(reqBody, uri.stringValue(), rdfContentType);
         final Model reqDto = changeBaseUri(oldDto, uri.stringValue(), resourceDefinitionService.getTargetClassUris(rd));
-        for (ContainerDefinition rdChild : rd.getChildren()) {
-            reqDto.remove(null, i(rdChild.getRelationUri()), null);
+        for (ContainerDefinition container : rd.getChildren()) {
+            reqDto.remove(null, i(container.getRelationUri()), null);
         }
 
         // 5. Store metadata
@@ -248,10 +248,10 @@ public class GenericController {
         // 3. Parse reqDto
         final RDFFormat rdfContentType = getRdfContentType(contentType);
         final Model reqDto = read(reqBody, uri.stringValue(), rdfContentType);
-        for (ContainerDefinition child : rd.getChildren()) {
-            final Value childEntity = getObjectBy(reqDto, null, i(child.getRelationUri()));
-            if (childEntity != null) {
-                reqDto.remove(i(childEntity.stringValue()), null, null);
+        for (ContainerDefinition container : rd.getChildren()) {
+            final Value childUri = getObjectBy(reqDto, null, i(container.getRelationUri()));
+            if (childUri != null) {
+                reqDto.remove(i(childUri.stringValue()), null, null);
             }
         }
 
@@ -329,14 +329,14 @@ public class GenericController {
 
         // A ContainerDefinition defines the RDF-predicate and RDF-object (another ResourceDefinition) of the
         // membership relation defined in an LDP direct container.
-        for (ContainerDefinition containerDefinition : resourceDefinition.getChildren()) {
+        for (ContainerDefinition container : resourceDefinition.getChildren()) {
             // A resource may have multiple types of children, so we only select the resource type specified in the uri
-            if (containerDefinition.getResourceDefinitionUuid().equals(childResourceDefinition.getUuid())) {
+            if (container.getResourceDefinitionUuid().equals(childResourceDefinition.getUuid())) {
                 // Get the RDF-predicate
-                final IRI relationUri = i(containerDefinition.getRelationUri());
+                final IRI memberRelationUri = i(container.getRelationUri());
 
                 // Get child resources URIs
-                final List<IRI> childUris = getChildResourceUris(childPrefix, entityUri, relationUri);
+                final List<IRI> childUris = getChildResourceUris(childPrefix, entityUri, memberRelationUri);
 
                 // Apply paging to limit the result size
                 final List<IRI> selectedChildUris = childUris.stream().skip((long) page * size).limit(size).toList();
@@ -374,7 +374,7 @@ public class GenericController {
         // Get the titles of the child resources contained in the current resource (entityUri) using SPARQL.
         // For example, the titles of the datasets that are contained in the specified catalog.
         // These child resources are identified by the RDF-predicate (relationUri) defined in the
-        // ContainerDefinition, i.e., dcat:dataset in our example.
+        // ContainerDefinition, i.e. dcat:dataset in our example.
         final Map<String, String> titles = metadataRdfRepository.findChildTitles(entityUri, relationUri);
 
         // Get the RDF graph for the parent resource
