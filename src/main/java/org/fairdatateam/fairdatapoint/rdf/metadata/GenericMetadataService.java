@@ -93,7 +93,7 @@ public class GenericMetadataService implements MetadataService {
             metadataValidator.validate(metadata, uri, resourceDefinition);
             metadataEnhancer.enhance(metadata, uri, resourceDefinition);
             metadataRdfRepository.save(new ArrayList<>(metadata), uri);
-            updateParent(metadata, uri, resourceDefinition);
+            updateParentChain(metadata, uri, resourceDefinition);
             addPermissions(uri);
             addState(uri);
             return metadata;
@@ -150,7 +150,7 @@ public class GenericMetadataService implements MetadataService {
             metadataEnhancer.enhance(metadata, uri, resourceDefinition, oldMetadata);
             metadataRdfRepository.remove(uri);
             metadataRdfRepository.save(new ArrayList<>(metadata), uri);
-            updateParent(metadata, uri, resourceDefinition);
+            updateParentChain(metadata, uri, resourceDefinition);
             return metadata;
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
@@ -266,7 +266,7 @@ public class GenericMetadataService implements MetadataService {
      * This also recursively updates the {@code metadataModified} timestamp throughout the chain of parent resources,
      * all the way up to the root FDP, to show that a resource has been created or updated somewhere in the FDP.
      */
-    protected void updateParent(
+    protected void updateParentChain(
             Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
         final IRI parentUri = getParent(resourceMetadata);
@@ -296,7 +296,7 @@ public class GenericMetadataService implements MetadataService {
                 }
                 // recursion
                 final Model parentMetadata = read(parentUri);
-                updateParent(parentMetadata, parentUri, parentResourceDefinition);
+                updateParentChain(parentMetadata, parentUri, parentResourceDefinition);
             }
         }
         // base case (root fdp has no parent)
