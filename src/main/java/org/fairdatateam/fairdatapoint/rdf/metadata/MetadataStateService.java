@@ -23,6 +23,7 @@
 package org.fairdatateam.fairdatapoint.rdf.metadata;
 
 import lombok.RequiredArgsConstructor;
+import org.eclipse.rdf4j.model.Value;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaStateChangeDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaStateDTO;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
@@ -77,15 +78,15 @@ public class MetadataStateService {
         final Metadata metadata = oMetadata.get();
 
         // 3. Get metadata info for children
-        final List<String> childrenUris = new ArrayList<>();
-        for (ContainerDefinition rdChild : definition.getChildren()) {
-            final IRI relationUri = i(rdChild.getRelationUri());
-            for (org.eclipse.rdf4j.model.Value childUri : getObjectsBy(model, metadataUri, relationUri)) {
-                childrenUris.add(childUri.stringValue());
+        final List<String> childUris = new ArrayList<>();
+        for (ContainerDefinition container : definition.getChildren()) {
+            final IRI memberRelationUri = i(container.getRelationUri());
+            for (Value childUri : getObjectsBy(model, metadataUri, memberRelationUri)) {
+                childUris.add(childUri.stringValue());
             }
         }
         final Map<String, MetadataState> children =
-                metadataStateRepository.findByUriIn(childrenUris)
+                metadataStateRepository.findByUriIn(childUris)
                         .stream()
                         .collect(Collectors.toMap(Metadata::getUri, Metadata::getState));
 
