@@ -61,7 +61,7 @@ public class ResourceDefinitionValidator {
         }
 
         // Check existence of connected entities
-        for (ResourceDefinitionChild child : reqDto.getChildren()) {
+        for (ContainerDefinition child : reqDto.getChildren()) {
             if (resourceDefinitionCache.getByUuid(child.getResourceDefinitionUuid()) == null) {
                 throw new ValidationException("Child doesn't exist");
             }
@@ -72,9 +72,9 @@ public class ResourceDefinitionValidator {
     }
 
     private void validateDependencyCycles(
-            ResourceDefinition reqDto, List<ResourceDefinitionChild> children
+            ResourceDefinition reqDto, List<ContainerDefinition> children
     ) {
-        for (ResourceDefinitionChild child : children) {
+        for (ContainerDefinition child : children) {
             final String childUuid = child.getResourceDefinitionUuid();
             if (reqDto.getUuid().equals(childUuid)) {
                 throw new ValidationException("Detect dependency cycle through child");

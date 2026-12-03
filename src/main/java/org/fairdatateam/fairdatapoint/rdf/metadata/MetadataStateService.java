@@ -27,7 +27,7 @@ import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaStateChangeDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaStateDTO;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
+import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -78,7 +78,7 @@ public class MetadataStateService {
 
         // 3. Get metadata info for children
         final List<String> childrenUris = new ArrayList<>();
-        for (ResourceDefinitionChild rdChild : definition.getChildren()) {
+        for (ContainerDefinition rdChild : definition.getChildren()) {
             final IRI relationUri = i(rdChild.getRelationUri());
             for (org.eclipse.rdf4j.model.Value childUri : getObjectsBy(model, metadataUri, relationUri)) {
                 childrenUris.add(childUri.stringValue());

@@ -23,12 +23,9 @@
 package org.fairdatateam.fairdatapoint.rdf.metadata;
 
 import lombok.RequiredArgsConstructor;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
+import org.fairdatateam.fairdatapoint.resource.*;
 import org.fairdatateam.fairdatapoint.actuator.AppInfoContributor;
 import org.fairdatateam.fairdatapoint.profile.ProfileService;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionCache;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.DATACITE;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.FDP;
@@ -161,7 +158,7 @@ public class MetadataEnhancer {
     public void enhanceWithLinks(
             IRI entityUri, Model entity, ResourceDefinition resourceDefinition, String url, Model resultRdf
     ) {
-        for (ResourceDefinitionChild child : resourceDefinition.getChildren()) {
+        for (ContainerDefinition child : resourceDefinition.getChildren()) {
             final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(child.getResourceDefinitionUuid());
             final IRI container = i(format("%s/%s/", url, rdChild.getUrlPrefix()));
 

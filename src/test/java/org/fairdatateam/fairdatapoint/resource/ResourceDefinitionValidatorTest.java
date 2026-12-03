@@ -136,7 +136,7 @@ public class ResourceDefinitionValidatorTest {
     public void nonExistingChild() {
         // GIVEN: Prepare reqDto
         ResourceDefinition reqDto = resourceDefinitionFixtures.ontologyDefinition();
-        ResourceDefinitionChild child = new ResourceDefinitionChild("nonExistingChild", "", null);
+        ContainerDefinition child = new ContainerDefinition("nonExistingChild", "", null);
         reqDto.setChildren(List.of(child));
 
         // AND: Prepare database
@@ -164,7 +164,7 @@ public class ResourceDefinitionValidatorTest {
         ResourceDefinition reqDto = resourceDefinitionFixtures.catalogDefinition();
         ResourceDefinition rdDataset = resourceDefinitionFixtures.datasetDefinition();
 
-        ResourceDefinitionChild rdDatasetChild = new ResourceDefinitionChild(rdRepository.getUuid(), "", null);
+        ContainerDefinition rdDatasetChild = new ContainerDefinition(rdRepository.getUuid(), "", null);
         rdDataset.setChildren(List.of(rdDatasetChild));
 
         // AND: Prepare database

@@ -32,10 +32,7 @@ import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.fairdatateam.fairdatapoint.common.error.ValidationException;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.FDP;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionCache;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
+import org.fairdatateam.fairdatapoint.resource.*;
 import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.fairdatateam.fairdatapoint.security.membership.MemberService;
 import org.fairdatateam.fairdatapoint.user.User;
@@ -175,7 +172,7 @@ public class GenericMetadataService implements MetadataService {
             // A link to a child that no longer exists (e.g. left behind by such a failed delete)
             // is skipped: there is nothing left to delete, and the link goes with the parent.
             final Set<IRI> deletedChildren = new HashSet<>();
-            for (ResourceDefinitionChild child : rd.getChildren()) {
+            for (ContainerDefinition child : rd.getChildren()) {
                 final String childRdUuid = child.getResourceDefinitionUuid();
                 final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(childRdUuid);
                 if (rdChild != null) {
@@ -195,7 +192,7 @@ public class GenericMetadataService implements MetadataService {
             for (ResourceDefinition rdParent : rdParents) {
                 final IRI parentUri = getParent(metadata);
                 final Model parentMetadata = read(parentUri);
-                for (ResourceDefinitionChild rdChild : rdParent.getChildren()) {
+                for (ContainerDefinition rdChild : rdParent.getChildren()) {
                     if (rdChild.getResourceDefinitionUuid().equals(rd.getUuid())) {
                         parentMetadata.remove(null, i(rdChild.getRelationUri()), uri);
                         update(parentMetadata, parentUri, rdParent, false);
@@ -273,7 +270,7 @@ public class GenericMetadataService implements MetadataService {
             if (rdParent != null) {
                 try {
                     final List<Statement> statements = new ArrayList<>();
-                    for (ResourceDefinitionChild rdChild : rdParent.getChildren()) {
+                    for (ContainerDefinition rdChild : rdParent.getChildren()) {
                         if (rdChild.getResourceDefinitionUuid()
                                 .equals(resourceDefinition.getUuid())) {
                             statements.add(s(parent, i(rdChild.getRelationUri()), uri));

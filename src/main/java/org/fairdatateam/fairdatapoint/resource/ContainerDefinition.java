@@ -27,13 +27,21 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.fairdatateam.fairdatapoint.common.util.ValidIri;
 
+/**
+ * Defines a containment relation in terms of LDP Direct Container properties.
+ * The {@code ContainerDefinition} is used by {@code MetadataEnhancer} to create LDP Direct Container statements.
+ * The {@code resourceDefinitionUuid} specifies the {@code ResourceDefinition} for the contained resource type.
+ * This resource definition specifies the container URL prefix that is used to construct the container's subject URI.
+ * The {@code relationUri} specifies the membership predicate that is the object of {@code ldp:hasMemberRelation}.
+ * @see <a href="https://www.w3.org/TR/ldp/#dfn-linked-data-platform-direct-container">LDP Direct Container</a>
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 @EqualsAndHashCode
 @Builder(toBuilder = true)
-public class ResourceDefinitionChild {
+public class ContainerDefinition {
 
     @NotBlank
     private String resourceDefinitionUuid;

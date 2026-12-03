@@ -149,7 +149,7 @@ public class FactoryDefaults {
             .urlPrefix(FDP_PREFIX)
             .metadataSchemaUuids(List.of(KnownUUIDs.SCHEMA_FDP_UUID))
             .children(List.of(
-                    ResourceDefinitionChild.builder()
+                    ContainerDefinition.builder()
                             .resourceDefinitionUuid(KnownUUIDs.RD_CATALOG_UUID)
                             .relationUri(FDP.METADATACATALOG.stringValue())
                             .listView(
@@ -170,7 +170,7 @@ public class FactoryDefaults {
             .urlPrefix(CATALOG_PREFIX)
             .metadataSchemaUuids(List.of(KnownUUIDs.SCHEMA_CATALOG_UUID))
             .children(List.of(
-                    ResourceDefinitionChild.builder()
+                    ContainerDefinition.builder()
                             .resourceDefinitionUuid(KnownUUIDs.RD_DATASET_UUID)
                             .relationUri(DCAT.HAS_DATASET.stringValue())
                             .listView(
@@ -191,7 +191,7 @@ public class FactoryDefaults {
             .urlPrefix(DATASET_PREFIX)
             .metadataSchemaUuids(List.of(KnownUUIDs.SCHEMA_DATASET_UUID))
             .children(List.of(
-                    ResourceDefinitionChild.builder()
+                    ContainerDefinition.builder()
                             .resourceDefinitionUuid(KnownUUIDs.RD_DISTRIBUTION_UUID)
                             .relationUri(DCAT.HAS_DISTRIBUTION.stringValue())
                             .listView(
