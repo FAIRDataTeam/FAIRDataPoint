@@ -163,9 +163,9 @@ public class GenericMetadataService implements MetadataService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    public void delete(IRI uri, ResourceDefinition rd) throws MetadataServiceException {
+    public void delete(IRI resourceUri, ResourceDefinition resourceDefinition) throws MetadataServiceException {
         try {
-            final Model metadata = read(uri);
+            final Model resourceMetadata = read(resourceUri);
 
             // Delete all children. Several child entries may share a relation (e.g. dcat:dataset
             // for Datasets and for a resource type whose schema extends Dataset), and getChildren()
@@ -175,14 +175,14 @@ public class GenericMetadataService implements MetadataService {
             // A link to a child that no longer exists (e.g. left behind by such a failed delete)
             // is skipped: there is nothing left to delete, and the link goes with the parent.
             final Set<IRI> deletedChildren = new HashSet<>();
-            for (ResourceDefinitionChild child : rd.getChildren()) {
+            for (ResourceDefinitionChild child : resourceDefinition.getChildren()) {
                 final String childRdUuid = child.getResourceDefinitionUuid();
-                final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(childRdUuid);
-                if (rdChild != null) {
-                    final List<IRI> children = getChildren(metadata, i(child.getRelationUri()));
+                final ResourceDefinition childDefinition = resourceDefinitionCache.getByUuid(childRdUuid);
+                if (childDefinition != null) {
+                    final List<IRI> children = getChildren(resourceMetadata, i(child.getRelationUri()));
                     for (IRI childUri : children) {
                         if (deletedChildren.add(childUri) && exists(childUri)) {
-                            delete(childUri, resolveChildDefinition(rd, childUri, rdChild));
+                            delete(childUri, resolveChildDefinition(resourceDefinition, childUri, childDefinition));
                         }
                     }
                 }
@@ -190,21 +190,21 @@ public class GenericMetadataService implements MetadataService {
 
             // Remove reference at parent
             final Set<ResourceDefinition> rdParents =
-                    resourceDefinitionCache.getParentsByUuid(rd.getUuid());
+                    resourceDefinitionCache.getParentsByUuid(resourceDefinition.getUuid());
             // select parent based on URI prefix
             for (ResourceDefinition rdParent : rdParents) {
-                final IRI parentUri = getParent(metadata);
+                final IRI parentUri = getParent(resourceMetadata);
                 final Model parentMetadata = read(parentUri);
                 for (ResourceDefinitionChild rdChild : rdParent.getChildren()) {
-                    if (rdChild.getResourceDefinitionUuid().equals(rd.getUuid())) {
-                        parentMetadata.remove(null, i(rdChild.getRelationUri()), uri);
+                    if (rdChild.getResourceDefinitionUuid().equals(resourceDefinition.getUuid())) {
+                        parentMetadata.remove(null, i(rdChild.getRelationUri()), resourceUri);
                         update(parentMetadata, parentUri, rdParent, false);
                     }
                 }
             }
 
             // Delete itself
-            metadataRdfRepository.remove(uri);
+            metadataRdfRepository.remove(resourceUri);
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
