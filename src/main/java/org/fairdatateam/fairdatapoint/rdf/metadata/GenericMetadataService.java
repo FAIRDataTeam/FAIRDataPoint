@@ -260,32 +260,46 @@ public class GenericMetadataService implements MetadataService {
         }
     }
 
+    /**
+     * Recursively adds RDF statements linking the parent to the specified resource using the member relation from the
+     * corresponding container definition. The parent is specified by {@code dcterms:isPartOf} in the resource metadata.
+     * This also recursively updates the {@code metadataModified} timestamp throughout the chain of parent resources,
+     * all the way up to the root FDP, to show that a resource has been created or updated somewhere in the FDP.
+     */
     protected void updateParent(
-            Model metadata, IRI uri, ResourceDefinition resourceDefinition
+            Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
-        final IRI parent = MetadataGetter.getParent(metadata);
-        if (parent != null) {
-            final ResourceDefinition rdParent =
-                    resourceDefinitionService.getByUrl(parent.toString());
-            if (rdParent != null) {
+        final IRI parentUri = getParent(resourceMetadata);
+        if (parentUri != null) {
+            final ResourceDefinition parentResourceDefinition = resourceDefinitionService
+                    .getByUrl(parentUri.toString());
+            if (parentResourceDefinition != null) {
+                // recursive case
                 try {
+                    // create statements linking parent to child using the member relation from the container definition
+                    // todo: this is really only necessary for the initial call, so should not be recursive
+                    //  (only the timestamp update must be recursive because it needs to propagated up the parent chain)
                     final List<Statement> statements = new ArrayList<>();
-                    for (ContainerDefinition container : rdParent.getChildren()) {
+                    for (ContainerDefinition container : parentResourceDefinition.getChildren()) {
                         if (container.getResourceDefinitionUuid().equals(resourceDefinition.getUuid())) {
-                            statements.add(s(parent, i(container.getRelationUri()), uri));
+                            statements.add(s(parentUri, i(container.getRelationUri()), resourceUri));
                         }
                     }
-                    metadataRdfRepository.removeStatement(parent, FDP.METADATAMODIFIED, null, parent);
-                    statements.add(s(parent, FDP.METADATAMODIFIED, l(OffsetDateTime.now())));
-                    metadataRdfRepository.save(statements, parent);
+                    // update modified timestamp
+                    statements.add(s(parentUri, FDP.METADATAMODIFIED, l(OffsetDateTime.now())));
+                    metadataRdfRepository.removeStatement(parentUri, FDP.METADATAMODIFIED, null, parentUri);
+                    // save to triple store
+                    metadataRdfRepository.save(statements, parentUri);
                 }
                 catch (RdfRepositoryException exception) {
                     throw new MetadataServiceException("Problem with updating parent timestamp");
                 }
-                final Model parentMetadata = read(parent);
-                updateParent(parentMetadata, parent, rdParent);
+                // recursion
+                final Model parentMetadata = read(parentUri);
+                updateParent(parentMetadata, parentUri, parentResourceDefinition);
             }
         }
+        // base case (root fdp has no parent)
     }
 
     private void addPermissions(IRI uri) {
