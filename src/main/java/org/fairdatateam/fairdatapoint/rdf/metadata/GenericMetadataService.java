@@ -194,11 +194,12 @@ public class GenericMetadataService implements MetadataService {
 
             // Base case
 
-            // Remove the member relation statement that points from the parent to the current resource
+            // Remove the member-relation statement that points from the parent to the current resource
             // todo: clean up
             final Set<ResourceDefinition> parentDefinitions = resourceDefinitionCache
                     .getParentsByUuid(resourceDefinition.getUuid());
             for (ResourceDefinition parentDefinition : parentDefinitions) {
+                // identify the parent via dcterms:isPartOf
                 final IRI parentUri = getParent(resourceMetadata);
                 final Model parentMetadata = read(parentUri);
                 for (ContainerDefinition container : parentDefinition.getChildren()) {

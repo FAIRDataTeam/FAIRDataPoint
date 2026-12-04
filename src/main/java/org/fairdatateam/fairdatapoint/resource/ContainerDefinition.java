@@ -28,13 +28,19 @@ import lombok.*;
 import org.fairdatateam.fairdatapoint.common.util.ValidIri;
 
 /**
- * Defines a containment relation in terms of LDP Direct Container properties.
- * The {@code ContainerDefinition} is used by {@code MetadataEnhancer} to create LDP Direct Container statements.
+ * Defines a membership relation in terms of LDP Direct Container properties.
  * The {@code resourceDefinitionUuid} specifies the {@code ResourceDefinition} for the contained resource type.
- * This resource definition specifies the container URL prefix that is used to construct the container's subject URI.
- * The {@code relationUri} specifies the membership predicate that is the object of {@code ldp:hasMemberRelation}.
+ * This resource definition specifies the "URL prefix" that is used to construct the container's subject URI.
+ * The {@code relationUri} specifies the membership predicate that is the object of {@code ldp:hasMemberRelation},
+ * for example, {@code dcat:dataset} or {@code dcat:distribution}. The {@code GenericMetadataService} uses this
+ * {@code relationUri} to manage the actual membership-relations in the triple store (from parent to child).
+ * Note that the {@code MetadataEnhancer} also uses the {@code ContainerDefinition} to create *transient* LDP Direct
+ * Container statements, but, currently, these are not persisted to the triple store (#858) and the container URIs do
+ * not resolve (#842).
+ * @see <a href="https://www.w3.org/ns/ldp#hasMemberRelation">ldp:hasMemberRelation</a>
  * @see <a href="https://www.w3.org/TR/ldp/#dfn-linked-data-platform-direct-container">LDP Direct Container</a>
  */
+// todo: update javadoc when #858 and/or #842 are fixed
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
