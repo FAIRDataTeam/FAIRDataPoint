@@ -75,16 +75,16 @@ public class ResourceDefinitionValidator {
             ResourceDefinition resourceDefinition, List<ContainerDefinition> containerDefinitions
     ) {
         for (ContainerDefinition container : containerDefinitions) {
-            final String childResourceDefinitionUuid = container.getResourceDefinitionUuid();
-            if (resourceDefinition.getUuid().equals(childResourceDefinitionUuid)) {
+            final String childDefinitionUuid = container.getResourceDefinitionUuid();
+            if (resourceDefinition.getUuid().equals(childDefinitionUuid)) {
                 throw new ValidationException("Detected dependency cycle through child");
             }
 
-            final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(childResourceDefinitionUuid);
-            if (rdChild.getChildren().isEmpty()) {
+            final ResourceDefinition childDefinition = resourceDefinitionCache.getByUuid(childDefinitionUuid);
+            if (childDefinition.getChildren().isEmpty()) {
                 return;
             }
-            validateDependencyCycles(resourceDefinition, rdChild.getChildren());
+            validateDependencyCycles(resourceDefinition, childDefinition.getChildren());
         }
     }
 

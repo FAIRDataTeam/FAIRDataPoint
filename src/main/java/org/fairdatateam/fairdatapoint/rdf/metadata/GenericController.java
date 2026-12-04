@@ -325,13 +325,13 @@ public class GenericController {
 
         // Get the resource definitions for the specified resource type and child resource type
         final ResourceDefinition resourceDefinition = resourceDefinitionService.getByUrlPrefix(urlPrefix);
-        final ResourceDefinition childResourceDefinition = resourceDefinitionService.getByUrlPrefix(childPrefix);
+        final ResourceDefinition childDefinition = resourceDefinitionService.getByUrlPrefix(childPrefix);
 
         // A ContainerDefinition defines the RDF-predicate and RDF-object (another ResourceDefinition) of the
         // membership relation defined in an LDP direct container.
         for (ContainerDefinition container : resourceDefinition.getChildren()) {
             // A resource may have multiple types of children, so we only select the resource type specified in the uri
-            if (container.getResourceDefinitionUuid().equals(childResourceDefinition.getUuid())) {
+            if (container.getResourceDefinitionUuid().equals(childDefinition.getUuid())) {
                 // Get the RDF-predicate
                 final IRI memberRelationUri = i(container.getRelationUri());
 

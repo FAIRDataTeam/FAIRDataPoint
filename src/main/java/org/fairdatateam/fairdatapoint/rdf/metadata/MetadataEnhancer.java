@@ -161,9 +161,9 @@ public class MetadataEnhancer {
     ) {
         for (ContainerDefinition container : resourceDefinition.getChildren()) {
             // construct container URL based on the prefix from the specified resource definition
-            final ResourceDefinition childResourceDefinition = resourceDefinitionCache
+            final ResourceDefinition childDefinition = resourceDefinitionCache
                     .getByUuid(container.getResourceDefinitionUuid());
-            final IRI containerUrl = i(format("%s/%s/", baseUrl, childResourceDefinition.getUrlPrefix()));
+            final IRI containerUrl = i(format("%s/%s/", baseUrl, childDefinition.getUrlPrefix()));
             // add LDP Direct Container statements
             resultRdf.add(containerUrl, RDF.TYPE, LDP.DIRECT_CONTAINER);
             resultRdf.add(containerUrl, LDP.MEMBERSHIP_RESOURCE, entityUri);

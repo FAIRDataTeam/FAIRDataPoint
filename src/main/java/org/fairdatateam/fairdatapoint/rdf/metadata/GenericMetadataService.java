@@ -281,16 +281,15 @@ public class GenericMetadataService implements MetadataService {
     ) throws MetadataServiceException {
         final IRI parentUri = getParent(resourceMetadata);
         if (parentUri != null) {
-            final ResourceDefinition parentResourceDefinition = resourceDefinitionService
-                    .getByUrl(parentUri.toString());
-            if (parentResourceDefinition != null) {
+            final ResourceDefinition parentDefinition = resourceDefinitionService.getByUrl(parentUri.toString());
+            if (parentDefinition != null) {
                 // recursive case
                 try {
                     // create statements linking parent to child using the member relation from the container definition
                     // todo: this is really only necessary for the initial call, so should not be recursive
                     //  (only the timestamp update must be recursive because it needs to propagated up the parent chain)
                     final List<Statement> statements = new ArrayList<>();
-                    for (ContainerDefinition container : parentResourceDefinition.getChildren()) {
+                    for (ContainerDefinition container : parentDefinition.getChildren()) {
                         if (container.getResourceDefinitionUuid().equals(resourceDefinition.getUuid())) {
                             statements.add(s(parentUri, i(container.getRelationUri()), resourceUri));
                         }
@@ -306,7 +305,7 @@ public class GenericMetadataService implements MetadataService {
                 }
                 // recursion
                 final Model parentMetadata = read(parentUri);
-                updateParentChain(parentMetadata, parentUri, parentResourceDefinition);
+                updateParentChain(parentMetadata, parentUri, parentDefinition);
             }
         }
         // base case (root fdp has no parent)
