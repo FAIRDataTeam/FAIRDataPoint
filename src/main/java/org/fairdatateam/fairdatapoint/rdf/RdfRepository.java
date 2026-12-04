@@ -45,7 +45,7 @@ public interface RdfRepository {
 
     void removeAll() throws RdfRepositoryException;
 
-    void remove(IRI uri) throws RdfRepositoryException;
+    void removeNamedGraph(IRI uri) throws RdfRepositoryException;
 
     void removeStatement(Resource subject, IRI predicate, Value object, IRI context) throws RdfRepositoryException;
 

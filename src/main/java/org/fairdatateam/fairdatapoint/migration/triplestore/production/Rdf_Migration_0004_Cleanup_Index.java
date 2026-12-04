@@ -94,7 +94,7 @@ public class Rdf_Migration_0004_Cleanup_Index implements RdfProductionMigration 
                     .forEach(contextId -> {
                         log.info("Deleting harvested records for '{}': {}", entry.getClientUrl(), contextId);
                         try {
-                            metadataRdfRepository.remove(i(contextId));
+                            metadataRdfRepository.removeNamedGraph(i(contextId));
                         }
                         catch (RdfRepositoryException exception) {
                             throw new RuntimeException(exception);

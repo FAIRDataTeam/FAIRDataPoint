@@ -134,7 +134,7 @@ public class MetadataRdfRepositoryTest extends WebIntegrationTest {
         assertThat(getCache().get(catalogUri), is(notNullValue()));
 
         // WHEN:
-        metadataRdfRepository.remove(getUri(dataset));
+        metadataRdfRepository.removeNamedGraph(getUri(dataset));
 
         // THEN:
         assertThat(getCache().get(catalogUri), is(nullValue()));
@@ -230,7 +230,7 @@ public class MetadataRdfRepositoryTest extends WebIntegrationTest {
         assertThat(metadataRdfRepository.find(context).size(), is(equalTo(EXPECTED_CATALOG1_SIZE_PERSISTENT)));
 
         // WHEN:
-        metadataRdfRepository.remove(context);
+        metadataRdfRepository.removeNamedGraph(context);
 
         // THEN:
         assertThat(metadataRdfRepository.find(context).size(), is(equalTo(0)));

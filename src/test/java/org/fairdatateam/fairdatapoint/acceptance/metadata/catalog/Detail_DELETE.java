@@ -125,7 +125,7 @@ public class Detail_DELETE extends WebIntegrationTest {
     public void res204_danglingChildLink() throws Exception {
         // GIVEN: dataset-1's own record is gone, but catalog-1 still links to it (as left behind
         // by a previously failed catalog delete)
-        metadataRdfRepository.remove(i(persistentUrl + "/dataset/dataset-1"));
+        metadataRdfRepository.removeNamedGraph(i(persistentUrl + "/dataset/dataset-1"));
         RequestEntity<Void> request = RequestEntity
                 .delete(url("catalog-1"))
                 .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)

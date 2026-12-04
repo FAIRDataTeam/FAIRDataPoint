@@ -148,7 +148,7 @@ public class GenericMetadataService implements MetadataService {
             }
             final Model oldResourceMetadata = read(resourceUri);
             metadataEnhancer.enhance(resourceMetadata, resourceUri, resourceDefinition, oldResourceMetadata);
-            metadataRdfRepository.remove(resourceUri);
+            metadataRdfRepository.removeNamedGraph(resourceUri);
             metadataRdfRepository.save(new ArrayList<>(resourceMetadata), resourceUri);
             updateParentChain(resourceMetadata, resourceUri, resourceDefinition);
             return resourceMetadata;
@@ -210,7 +210,7 @@ public class GenericMetadataService implements MetadataService {
             }
 
             // Remove the named graph that represents the current resource
-            metadataRdfRepository.remove(resourceUri);
+            metadataRdfRepository.removeNamedGraph(resourceUri);
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
