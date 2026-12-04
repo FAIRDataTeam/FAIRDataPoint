@@ -158,11 +158,17 @@ public class GenericMetadataService implements MetadataService {
         }
     }
 
+    /**
+     * Recursively deletes the specified resource and all its descendants from the triple store. This is done by
+     * drilling down to each leaf, removing the link from that leaf's parent and then deleting the leaf itself.
+     */
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    public void delete(IRI uri, ResourceDefinition rd) throws MetadataServiceException {
+    public void delete(IRI resourceUri, ResourceDefinition resourceDefinition) throws MetadataServiceException {
         try {
-            final Model metadata = read(uri);
+            final Model resourceMetadata = read(resourceUri);
+
+            // Recursive case
 
             // Delete all children. Several child entries may share a relation (e.g. dcat:dataset
             // for Datasets and for a resource type whose schema extends Dataset), and getChildren()
@@ -172,36 +178,39 @@ public class GenericMetadataService implements MetadataService {
             // A link to a child that no longer exists (e.g. left behind by such a failed delete)
             // is skipped: there is nothing left to delete, and the link goes with the parent.
             final Set<IRI> deletedChildren = new HashSet<>();
-            for (ContainerDefinition container : rd.getChildren()) {
+            for (ContainerDefinition container : resourceDefinition.getChildren()) {
                 final String uuid = container.getResourceDefinitionUuid();
-                final ResourceDefinition childResourceDefinition = resourceDefinitionCache.getByUuid(uuid);
-                if (childResourceDefinition != null) {
-                    final List<IRI> childUris = getChildren(metadata, i(container.getRelationUri()));
+                final ResourceDefinition childDefinition = resourceDefinitionCache.getByUuid(uuid);
+                if (childDefinition != null) {
+                    final List<IRI> childUris = getChildren(resourceMetadata, i(container.getRelationUri()));
                     for (IRI childUri : childUris) {
                         if (deletedChildren.add(childUri) && exists(childUri)) {
-                            delete(childUri, resolveChildDefinition(rd, childUri, childResourceDefinition));
+                            // recursive call
+                            delete(childUri, resolveChildDefinition(resourceDefinition, childUri, childDefinition));
                         }
                     }
                 }
             }
 
-            // Remove reference at parent
-            final Set<ResourceDefinition> rdParents =
-                    resourceDefinitionCache.getParentsByUuid(rd.getUuid());
-            // select parent based on URI prefix
-            for (ResourceDefinition rdParent : rdParents) {
-                final IRI parentUri = getParent(metadata);
+            // Base case
+
+            // Remove the member relation statement that points from the parent to the current resource
+            // todo: clean up
+            final Set<ResourceDefinition> parentDefinitions = resourceDefinitionCache
+                    .getParentsByUuid(resourceDefinition.getUuid());
+            for (ResourceDefinition parentDefinition : parentDefinitions) {
+                final IRI parentUri = getParent(resourceMetadata);
                 final Model parentMetadata = read(parentUri);
-                for (ContainerDefinition container : rdParent.getChildren()) {
-                    if (container.getResourceDefinitionUuid().equals(rd.getUuid())) {
-                        parentMetadata.remove(null, i(container.getRelationUri()), uri);
-                        update(parentMetadata, parentUri, rdParent, false);
+                for (ContainerDefinition container : parentDefinition.getChildren()) {
+                    if (container.getResourceDefinitionUuid().equals(resourceDefinition.getUuid())) {
+                        parentMetadata.remove(null, i(container.getRelationUri()), resourceUri);
+                        update(parentMetadata, parentUri, parentDefinition, false);
                     }
                 }
             }
 
-            // Delete itself
-            metadataRdfRepository.remove(uri);
+            // Remove the named graph that represents the current resource
+            metadataRdfRepository.remove(resourceUri);
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
