@@ -73,7 +73,7 @@ public class HarvesterService {
     }
 
     public void deleteHarvestedData(String clientUrl) throws RdfRepositoryException {
-        metadataRdfRepository.remove(i(clientUrl));
+        metadataRdfRepository.removeNamedGraph(i(clientUrl));
     }
 
     @Async

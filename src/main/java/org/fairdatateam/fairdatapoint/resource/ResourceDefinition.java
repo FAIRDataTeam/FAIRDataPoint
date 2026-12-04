@@ -54,13 +54,13 @@ public class ResourceDefinition {
 
     private List<String> metadataSchemaUuids = new ArrayList<>();
 
-    private List<ResourceDefinitionChild> children = new ArrayList<>();
+    private List<ContainerDefinition> children = new ArrayList<>();
 
     private List<ResourceDefinitionLink> externalLinks = new ArrayList<>();
 
     public ResourceDefinition(
             String uuid, String name, String urlPrefix, List<String> metadataSchemaUuids,
-            List<ResourceDefinitionChild> children, List<ResourceDefinitionLink> externalLinks
+            List<ContainerDefinition> children, List<ResourceDefinitionLink> externalLinks
     ) {
         this.uuid = uuid;
         this.name = name;

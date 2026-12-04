@@ -40,51 +40,51 @@ public class ResourceDefinitionValidator {
 
     private final ResourceDefinitionCache resourceDefinitionCache;
 
-    public void validate(ResourceDefinition reqDto) throws BindException {
+    public void validate(ResourceDefinition resourceDefinition) throws BindException {
         // Check uniqueness
         final Optional<ResourceDefinition> resourceDefinitionByName =
-                resourceDefinitionRepository.findByName(reqDto.getName());
+                resourceDefinitionRepository.findByName(resourceDefinition.getName());
         if (resourceDefinitionByName.isPresent()
-                && !resourceDefinitionByName.get().getUuid().equals(reqDto.getUuid())) {
-            uniquenessValidationFailed("name", reqDto);
+                && !resourceDefinitionByName.get().getUuid().equals(resourceDefinition.getUuid())) {
+            uniquenessValidationFailed("name", resourceDefinition);
         }
         final Optional<ResourceDefinition> resourceDefinitionByPrefix =
-                resourceDefinitionRepository.findByUrlPrefix(reqDto.getUrlPrefix());
+                resourceDefinitionRepository.findByUrlPrefix(resourceDefinition.getUrlPrefix());
         if (resourceDefinitionByPrefix.isPresent()
-                && !resourceDefinitionByPrefix.get().getUuid().equals(reqDto.getUuid())) {
-            uniquenessValidationFailed("urlPrefix", reqDto);
+                && !resourceDefinitionByPrefix.get().getUuid().equals(resourceDefinition.getUuid())) {
+            uniquenessValidationFailed("urlPrefix", resourceDefinition);
         }
 
         // Check urlPrefix validity
-        if (!isValidPrefixUrl(reqDto.getUrlPrefix())) {
+        if (!isValidPrefixUrl(resourceDefinition.getUrlPrefix())) {
             throw new ValidationException("URL prefix is not valid");
         }
 
         // Check existence of connected entities
-        for (ResourceDefinitionChild child : reqDto.getChildren()) {
-            if (resourceDefinitionCache.getByUuid(child.getResourceDefinitionUuid()) == null) {
+        for (ContainerDefinition container : resourceDefinition.getChildren()) {
+            if (resourceDefinitionCache.getByUuid(container.getResourceDefinitionUuid()) == null) {
                 throw new ValidationException("Child doesn't exist");
             }
         }
 
         // Check existence of dependency cycles
-        validateDependencyCycles(reqDto, reqDto.getChildren());
+        validateDependencyCycles(resourceDefinition, resourceDefinition.getChildren());
     }
 
     private void validateDependencyCycles(
-            ResourceDefinition reqDto, List<ResourceDefinitionChild> children
+            ResourceDefinition resourceDefinition, List<ContainerDefinition> containerDefinitions
     ) {
-        for (ResourceDefinitionChild child : children) {
-            final String childUuid = child.getResourceDefinitionUuid();
-            if (reqDto.getUuid().equals(childUuid)) {
-                throw new ValidationException("Detect dependency cycle through child");
+        for (ContainerDefinition container : containerDefinitions) {
+            final String childDefinitionUuid = container.getResourceDefinitionUuid();
+            if (resourceDefinition.getUuid().equals(childDefinitionUuid)) {
+                throw new ValidationException("Detected dependency cycle through child");
             }
 
-            final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(childUuid);
-            if (rdChild.getChildren().isEmpty()) {
+            final ResourceDefinition childDefinition = resourceDefinitionCache.getByUuid(childDefinitionUuid);
+            if (childDefinition.getChildren().isEmpty()) {
                 return;
             }
-            validateDependencyCycles(reqDto, rdChild.getChildren());
+            validateDependencyCycles(resourceDefinition, childDefinition.getChildren());
         }
     }
 

@@ -149,11 +149,11 @@ public class FactoryDefaults {
             .urlPrefix(FDP_PREFIX)
             .metadataSchemaUuids(List.of(KnownUUIDs.SCHEMA_FDP_UUID))
             .children(List.of(
-                    ResourceDefinitionChild.builder()
+                    ContainerDefinition.builder()
                             .resourceDefinitionUuid(KnownUUIDs.RD_CATALOG_UUID)
                             .relationUri(FDP.METADATACATALOG.stringValue())
                             .listView(
-                                    ResourceDefinitionChildListView.builder()
+                                    ContainerDefinitionDisplay.builder()
                                             .title("Catalogs")
                                             .tagsUri(DCAT.THEME_TAXONOMY.stringValue())
                                             .metadata(List.of())
@@ -170,11 +170,11 @@ public class FactoryDefaults {
             .urlPrefix(CATALOG_PREFIX)
             .metadataSchemaUuids(List.of(KnownUUIDs.SCHEMA_CATALOG_UUID))
             .children(List.of(
-                    ResourceDefinitionChild.builder()
+                    ContainerDefinition.builder()
                             .resourceDefinitionUuid(KnownUUIDs.RD_DATASET_UUID)
                             .relationUri(DCAT.HAS_DATASET.stringValue())
                             .listView(
-                                    ResourceDefinitionChildListView.builder()
+                                    ContainerDefinitionDisplay.builder()
                                             .title("Datasets")
                                             .tagsUri(DCAT.THEME.stringValue())
                                             .metadata(List.of())
@@ -191,15 +191,15 @@ public class FactoryDefaults {
             .urlPrefix(DATASET_PREFIX)
             .metadataSchemaUuids(List.of(KnownUUIDs.SCHEMA_DATASET_UUID))
             .children(List.of(
-                    ResourceDefinitionChild.builder()
+                    ContainerDefinition.builder()
                             .resourceDefinitionUuid(KnownUUIDs.RD_DISTRIBUTION_UUID)
                             .relationUri(DCAT.HAS_DISTRIBUTION.stringValue())
                             .listView(
-                                    ResourceDefinitionChildListView.builder()
+                                    ContainerDefinitionDisplay.builder()
                                             .title("Distributions")
                                             .tagsUri(null)
                                             .metadata(List.of(
-                                                    new ResourceDefinitionChildListViewMetadata(
+                                                    new ContainerDefinitionDisplayMetadata(
                                                             "Media Type",
                                                             DCAT.MEDIA_TYPE.stringValue()
                                                     )

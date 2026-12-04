@@ -146,37 +146,43 @@ public class ResourceDefinitionService {
     @PreAuthorize("hasRole('ADMIN')")
     public boolean deleteByUuid(String uuid) {
         // 1. Get resource definition
-        final Optional<ResourceDefinition> oRd = resourceDefinitionRepository.findByUuid(uuid);
-        if (oRd.isEmpty()) {
+        final Optional<ResourceDefinition> optionalResourceDefinition = resourceDefinitionRepository.findByUuid(uuid);
+        if (optionalResourceDefinition.isEmpty()) {
             return false;
         }
-        final ResourceDefinition rd = oRd.get();
+        final ResourceDefinition resourceDefinition = optionalResourceDefinition.get();
 
         // 2. Delete from parent resource definitions
-        final Set<ResourceDefinition> rdParents = resourceDefinitionCache.getParentsByUuid(rd.getUuid());
-        rdParents.forEach(definition -> {
-            final ResourceDefinition rdParent = resourceDefinitionRepository.findByUuid(definition.getUuid()).get();
-            rdParent.setChildren(
-                    rdParent.getChildren()
+        // todo: this gets the definitions from cache, then loops over them and retrieves the actual definition from
+        //  mongodb in the loop and modifies that... looks to me like we could skip the cache completely
+        final Set<ResourceDefinition> cachedParentDefinitions = resourceDefinitionCache
+                .getParentsByUuid(resourceDefinition.getUuid());
+        cachedParentDefinitions.forEach(cachedDefinition -> {
+            final ResourceDefinition parentDefinition = resourceDefinitionRepository
+                    .findByUuid(cachedDefinition.getUuid()).orElseThrow();
+            parentDefinition.setChildren(
+                    parentDefinition.getChildren()
                             .stream()
-                            .filter(child -> !child.getResourceDefinitionUuid().equals(rd.getUuid()))
+                            .filter(container -> {
+                                return !container.getResourceDefinitionUuid().equals(resourceDefinition.getUuid());
+                            })
                             .collect(Collectors.toList())
             );
-            resourceDefinitionRepository.save(rdParent);
+            resourceDefinitionRepository.save(parentDefinition);
         });
 
         // 3. Delete resource definition
-        resourceDefinitionRepository.delete(rd);
+        resourceDefinitionRepository.delete(resourceDefinition);
 
         // 4. Delete entity from membership
-        membershipService.removeFromMembership(rd);
+        membershipService.removeFromMembership(resourceDefinition);
 
         // 5. Recompute cache
         resourceDefinitionCache.computeCache();
         targetClassesCache.computeCache();
 
         // 6. Delete from OpenAPI docs
-        openApiService.removeGenericPaths(rd);
+        openApiService.removeGenericPaths(resourceDefinition);
         return true;
     }
 

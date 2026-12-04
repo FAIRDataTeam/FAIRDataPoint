@@ -26,7 +26,7 @@ import org.fairdatateam.fairdatapoint.WebIntegrationTest;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionCache;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
+import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,12 +97,12 @@ public class Detail_DELETE extends WebIntegrationTest {
     @Test
     @DisplayName("HTTP 204: children reachable via a shared relation are deleted once")
     public void res204_sharedRelation() {
-        // GIVEN: a second child entry that shares the catalog's dcat:dataset relation (as when a
+        // GIVEN: a second container definition that shares the catalog's dcat:dataset relation (as when a
         // resource type whose schema extends Dataset is also linked from catalogs by dcat:dataset)
-        ResourceDefinition catalogRd = resourceDefinitionRepository.findByUrlPrefix("catalog").orElseThrow();
-        ResourceDefinitionChild datasetChild = catalogRd.getChildren().get(0);
-        catalogRd.getChildren().add(datasetChild.toBuilder().build());
-        resourceDefinitionRepository.save(catalogRd);
+        ResourceDefinition catalogDefinition = resourceDefinitionRepository.findByUrlPrefix("catalog").orElseThrow();
+        ContainerDefinition datasetContainer = catalogDefinition.getChildren().get(0);
+        catalogDefinition.getChildren().add(datasetContainer.toBuilder().build());
+        resourceDefinitionRepository.save(catalogDefinition);
         resourceDefinitionCache.computeCache();
         RequestEntity<Void> request = RequestEntity
                 .delete(url("catalog-1"))
@@ -125,7 +125,7 @@ public class Detail_DELETE extends WebIntegrationTest {
     public void res204_danglingChildLink() throws Exception {
         // GIVEN: dataset-1's own record is gone, but catalog-1 still links to it (as left behind
         // by a previously failed catalog delete)
-        metadataRdfRepository.remove(i(persistentUrl + "/dataset/dataset-1"));
+        metadataRdfRepository.removeNamedGraph(i(persistentUrl + "/dataset/dataset-1"));
         RequestEntity<Void> request = RequestEntity
                 .delete(url("catalog-1"))
                 .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)

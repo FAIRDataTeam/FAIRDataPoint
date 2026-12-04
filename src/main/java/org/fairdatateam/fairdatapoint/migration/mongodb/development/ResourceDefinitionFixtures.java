@@ -41,10 +41,10 @@ public class ResourceDefinitionFixtures {
                 "FAIR Data Point",
                 "",
                 List.of(KnownUUIDs.SCHEMA_FDP_UUID),
-                List.of(new ResourceDefinitionChild(
+                List.of(new ContainerDefinition(
                         KnownUUIDs.RD_CATALOG_UUID,
                         FDP.METADATACATALOG.stringValue(),
-                        new ResourceDefinitionChildListView(
+                        new ContainerDefinitionDisplay(
                                 "Catalogs",
                                 DCAT.THEME_TAXONOMY.stringValue(),
                                 List.of()
@@ -60,10 +60,10 @@ public class ResourceDefinitionFixtures {
                 "Catalog",
                 "catalog",
                 List.of(KnownUUIDs.SCHEMA_CATALOG_UUID),
-                List.of(new ResourceDefinitionChild(
+                List.of(new ContainerDefinition(
                         KnownUUIDs.RD_DATASET_UUID,
                         DCAT.HAS_DATASET.stringValue(),
-                        new ResourceDefinitionChildListView(
+                        new ContainerDefinitionDisplay(
                                 "Datasets",
                                 DCAT.THEME.stringValue(),
                                 List.of()
@@ -79,11 +79,11 @@ public class ResourceDefinitionFixtures {
                 "Dataset",
                 "dataset",
                 List.of(KnownUUIDs.SCHEMA_DATASET_UUID),
-                List.of(new ResourceDefinitionChild(
+                List.of(new ContainerDefinition(
                         KnownUUIDs.RD_DISTRIBUTION_UUID,
                         DCAT.HAS_DISTRIBUTION.stringValue(),
-                        new ResourceDefinitionChildListView("Distributions", null, List.of(
-                                new ResourceDefinitionChildListViewMetadata(
+                        new ContainerDefinitionDisplay("Distributions", null, List.of(
+                                new ContainerDefinitionDisplayMetadata(
                                         "Media Type",
                                         DCAT.MEDIA_TYPE.stringValue()
                                 )

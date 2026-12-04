@@ -127,7 +127,7 @@ public class MetadataRdfRepository implements RdfRepository {
         }
     }
 
-    public void remove(IRI uri) throws RdfRepositoryException {
+    public void removeNamedGraph(IRI uri) throws RdfRepositoryException {
         clearCatalogThemesCache(uri);
         removeStatement(null, null, null, uri);
     }

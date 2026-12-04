@@ -22,27 +22,25 @@
  */
 package org.fairdatateam.fairdatapoint.resource;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.fairdatateam.fairdatapoint.common.util.ValidIri;
 
+/**
+ * Contains extra information for use by clients to display the container contents.
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 @EqualsAndHashCode
-@Builder(toBuilder = true)
-public class ResourceDefinitionChild {
+public class ContainerDefinitionDisplayMetadata {
 
     @NotBlank
-    private String resourceDefinitionUuid;
+    private String title;
 
     @NotBlank
     @ValidIri
-    private String relationUri;
-
-    @Valid
-    private ResourceDefinitionChildListView listView;
+    private String propertyUri;
 
 }
