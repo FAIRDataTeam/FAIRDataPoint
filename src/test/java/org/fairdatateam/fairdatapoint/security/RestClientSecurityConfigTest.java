@@ -23,6 +23,7 @@
 package org.fairdatateam.fairdatapoint.security;
 
 import org.fairdatateam.fairdatapoint.Profiles;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,7 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.http.client.FilteredHostException;
 import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.web.client.ResourceAccessException;
@@ -70,5 +72,12 @@ public class RestClientSecurityConfigTest {
             restClient.get().uri(nonHttpUri).retrieve().body(String.class);
         });
 
+    }
+
+    @Test
+    void legitRedirectIsFollowed() {
+        final String persistentUrl = "https://w3id.org/fdp/fdp-o";
+        final ResponseEntity<Void> response = restClient.head().uri(persistentUrl).retrieve().toBodilessEntity();
+        assertTrue(response.getStatusCode().is2xxSuccessful());
     }
 }
