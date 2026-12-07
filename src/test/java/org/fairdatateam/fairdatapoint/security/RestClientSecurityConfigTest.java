@@ -56,18 +56,18 @@ public class RestClientSecurityConfigTest {
             // loopback, private, and multicast IPs (https://datatracker.ietf.org/doc/html/rfc1918 and rfc6761)
             "http://localhost", "http://10.0.0.1", "http://172.16.0.1", "http://192.168.0.1", "http://224.0.0.1"
     })
-    void clientRejectsPrivateIPs(String privateUrl) {
+    void clientRejectsPrivateIPs(String privateUri) {
         assertThrows(FilteredHostException.class, () -> {
-            restClient.get().uri(privateUrl).retrieve().body(String.class);
+            restClient.get().uri(privateUri).retrieve().body(String.class);
         });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ftp://example.org", "file://localhost/tmp/test", "file:///tmp/test"})
-    void clientRejectsNonHttpProtocols(String nonHttpUrl) {
+    @ValueSource(strings = {"file:///tmp/whatever", "ftp://example.org", "mailto:x@example.org", "something:else"})
+    void clientRejectsNonHttpProtocols(String nonHttpUri) {
         // this is actually default RestClient behavior, regardless of RestClientSecurityConfig, but we'll keep it here
         assertThrows(ResourceAccessException.class, () -> {
-            restClient.get().uri(nonHttpUrl).retrieve().body(String.class);
+            restClient.get().uri(nonHttpUri).retrieve().body(String.class);
         });
 
     }
