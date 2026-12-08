@@ -65,6 +65,17 @@ public class RestClientSecurityConfigTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {
+            "127.0.0.1.nip.io", "10.0.0.1.nip.io", "172.16.0.1.nip.io", "192.168.0.1.nip.io"
+    })
+    void clientRejectsHostnamesResolvingToPrivateIPs(String hostname) {
+        FilteredHostException exception = assertThrows(FilteredHostException.class, () -> {
+            restClient.get().uri("http://" + hostname).retrieve().toBodilessEntity();
+        });
+        assertEquals(hostname, exception.getHost());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"file:///tmp/whatever", "ftp://example.org", "mailto:x@example.org", "something:else"})
     void clientRejectsNonHttpProtocols(String nonHttpUri) {
         // this is actually default RestClient behavior, regardless of RestClientSecurityConfig, but we'll keep it here
