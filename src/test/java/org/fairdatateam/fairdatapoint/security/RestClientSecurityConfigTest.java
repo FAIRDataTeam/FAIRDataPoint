@@ -55,10 +55,13 @@ public class RestClientSecurityConfigTest {
 
 
     @ParameterizedTest
-    // loopback, private, and multicast IPs (https://datatracker.ietf.org/doc/html/rfc1918 and rfc6761)
-    @ValueSource(strings = {"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.0.1", "224.0.0.1"})
-    void clientRejectsPrivateIPs(String ipv4) {
-        final String privateUri = "http://" + ipv4;
+    @ValueSource(strings = {
+            // loopback, private, link-local, and multicast IPs, for both ipv4 and ipv6
+            "127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.0.1", "224.0.0.1",
+            "[::1]", "[fc00::1]", "[fd00::1]", "[fe80::1]"
+    })
+    void clientRejectsPrivateIPs(String privateIp) {
+        final String privateUri = "http://" + privateIp;
         assertThrows(FilteredHostException.class, () -> {
             restClient.get().uri(privateUri).retrieve().body(String.class);
         });
