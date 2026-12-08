@@ -53,12 +53,12 @@ public class RestClientSecurityConfigTest {
         this.restClient = restClientBuilder.build();
     }
 
+
     @ParameterizedTest
-    @ValueSource(strings = {
-            // loopback, private, and multicast IPs (https://datatracker.ietf.org/doc/html/rfc1918 and rfc6761)
-            "http://localhost", "http://10.0.0.1", "http://172.16.0.1", "http://192.168.0.1", "http://224.0.0.1"
-    })
-    void clientRejectsPrivateIPs(String privateUri) {
+    // loopback, private, and multicast IPs (https://datatracker.ietf.org/doc/html/rfc1918 and rfc6761)
+    @ValueSource(strings = {"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.0.1", "224.0.0.1"})
+    void clientRejectsPrivateIPs(String ipv4) {
+        final String privateUri = "http://" + ipv4;
         assertThrows(FilteredHostException.class, () -> {
             restClient.get().uri(privateUri).retrieve().body(String.class);
         });
