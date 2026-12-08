@@ -1,0 +1,4 @@
+127.0.0.1 loopback.test
+10.0.0.1 private10.test
+172.16.0.1 private172.test
+192.168.0.1 private192.test

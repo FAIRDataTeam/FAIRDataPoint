@@ -64,19 +64,6 @@ public class RestClientSecurityConfigTest {
         });
     }
 
-    // LLM generated
-    // nip.io is a public DNS service that returns the ip specified in the hostname
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "127.0.0.1.nip.io", "10.0.0.1.nip.io", "172.16.0.1.nip.io", "192.168.0.1.nip.io"
-    })
-    void clientRejectsHostnamesResolvingToPrivateIPs(String hostname) {
-        FilteredHostException exception = assertThrows(FilteredHostException.class, () -> {
-            restClient.get().uri("https://" + hostname).retrieve().toBodilessEntity();
-        });
-        assertEquals(hostname, exception.getHost());
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"file:///tmp/whatever", "ftp://example.org", "mailto:x@example.org", "something:else"})
     void clientRejectsNonHttpProtocols(String nonHttpUri) {
