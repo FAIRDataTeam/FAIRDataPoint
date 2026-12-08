@@ -40,6 +40,7 @@ import java.net.UnknownHostException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+// LLM generated
 /**
  * Runs in a separate Surefire fork configured in {@code pom.xml} so that
  * {@code jdk.net.hosts.file} is set at JVM startup without affecting other tests.
