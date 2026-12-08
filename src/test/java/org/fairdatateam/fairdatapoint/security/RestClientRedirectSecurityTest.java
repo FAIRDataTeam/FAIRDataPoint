@@ -90,7 +90,7 @@ class RestClientRedirectSecurityTest {
 
     @BeforeEach
     void startServer() throws IOException {
-        redirectServer = HttpServer.create(new InetSocketAddress("0.0.0.0", 0), 0);
+        redirectServer = HttpServer.create(new InetSocketAddress(REDIRECT_SERVER_HOST, 0), 0);
         redirectServer.createContext(FIRST_PATH, exchange -> {
             firstHopCount.incrementAndGet();
             exchange.getResponseHeaders().set("Location", blockAfterFirstHop ? redirectTarget : redirectServerUrl(SECOND_PATH));
