@@ -496,19 +496,44 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                    <excludes>
-                        <exclude>**/*Fixtures.java</exclude>
-                        <exclude>**/*Config.java</exclude>
-                        <exclude>**/Common.java</exclude>
-                        <exclude>**/common/*.java</exclude>
-                    </excludes>
                     <!-- required for mockito to function properly (#890) -->
                     <!--suppress UnresolvedMavenProperty -->
                     <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
                 </configuration>
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <includes>
+                                <include>**/*.java</include>
+                            </includes>
+                            <excludes>
+                                <exclude>**/*Fixtures.java</exclude>
+                                <exclude>**/*Config.java</exclude>
+                                <exclude>**/Common.java</exclude>
+                                <exclude>**/common/*.java</exclude>
+                                <!-- Run separately with a test-specific hosts file. -->
+                                <exclude>**/RestClientHostnameSecurityTest.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- The hosts file replaces normal hostname resolution, so isolate it in its own fork. -->
+                    <execution>
+                        <id>isolated-hostname-test</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/RestClientHostnameSecurityTest.java</include>
+                            </includes>
+                            <forkCount>1</forkCount>
+                            <!-- The jdk.net.hosts.file property must be set at JVM startup. -->
+                            <!--suppress UnresolvedMavenProperty -->
+                            <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} "-Djdk.net.hosts.file=${project.basedir}/src/test/resources/test-hosts"</argLine>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
