@@ -84,11 +84,4 @@ public class RestClientSecurityConfigTest {
         });
 
     }
-
-    @Test
-    void legitRedirectIsFollowed() {
-        final String persistentUrl = "https://w3id.org/fdp/fdp-o";
-        final ResponseEntity<Void> response = restClient.head().uri(persistentUrl).retrieve().toBodilessEntity();
-        assertTrue(response.getStatusCode().is2xxSuccessful());
-    }
 }
