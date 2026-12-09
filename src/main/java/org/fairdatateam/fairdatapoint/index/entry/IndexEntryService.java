@@ -237,9 +237,8 @@ public class IndexEntryService {
         harvesterService.harvest(clientUrl);
     }
 
-    private Instant getValidThreshold() {
-        return Instant.now()
-                .minus(indexSettingsService.getOrDefaults().getPing().getValidDuration());
+    Instant getValidThreshold() {
+        return Instant.now().minus(indexSettingsService.getOrDefaults().getPing().getValidDuration());
     }
 
     @RequiredEnabledIndexFeature
