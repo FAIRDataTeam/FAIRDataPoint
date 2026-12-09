@@ -118,7 +118,7 @@ public class EventService {
             );
         }
 
-        final Event event = incomingPingUtils.prepareEvent(reqDto, request, remoteAddr);
+        final Event event = incomingPingUtils.prepareEvent(clientUrl, request);
         eventRepository.save(event);
         event.setExecutedNow();
         try {
