@@ -121,7 +121,8 @@ public class EventService {
         eventRepository.save(event);
         event.execute();
         try {
-            final IndexEntry indexEntry = indexEntryService.createNewEntry(clientUrl);
+            final IndexEntry indexEntry = indexEntryService.getEntryByClientUrl(clientUrl)
+                    .orElseGet(() -> indexEntryService.createNewEntry(clientUrl));
             event.getIncomingPing()
                     .setNewEntry(indexEntry.getRegistrationTime().equals(indexEntry.getModificationTime()));
             event.getIncomingPing().getExchange().getResponse()
@@ -246,8 +247,9 @@ public class EventService {
         final String clientUrl = pingDTO.getClientUrl();
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
-        final IndexEntry entry = indexEntryService.createNewEntry(clientUrl);
-        event.setRelatedTo(entry);
+        final IndexEntry indexEntry = indexEntryService.getEntryByClientUrl(clientUrl)
+                .orElseGet(() -> indexEntryService.createNewEntry(clientUrl));
+        event.setRelatedTo(indexEntry);
         event.finish();
         return eventRepository.save(event);
     }
