@@ -199,6 +199,9 @@ public class IndexEntryService {
      */
     @RequiredEnabledIndexFeature
     public IndexEntry createNewEntry(String clientUrl) {
+        if (repository.findByClientUrl(clientUrl).isPresent()) {
+            throw new RuntimeException("IndexEntry already exists for clientUrl");
+        }
         log.info("Creating new IndexEntry for {}", clientUrl);
         final Instant now = Instant.now();
         final IndexEntry newIndexEntry = IndexEntry.builder()
