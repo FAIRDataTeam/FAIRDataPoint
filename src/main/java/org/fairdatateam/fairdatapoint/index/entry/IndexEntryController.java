@@ -50,11 +50,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class IndexEntryController {
 
-    private final IndexEntryService service;
+    private final EventService eventService;
 
     private final HarvesterService harvesterService;
-
-    private final EventService eventService;
 
     private final IndexEntryService indexEntryService;
 
@@ -64,12 +62,12 @@ public class IndexEntryController {
             @RequestParam(required = false, defaultValue = "") String state,
             @RequestParam(required = false, defaultValue = "accepted") String permit
     ) {
-        return service.getEntriesPageDTOs(pageable, state, permit);
+        return indexEntryService.getEntriesPageDTOs(pageable, state, permit);
     }
 
     @GetMapping(path = "/{uuid}", produces = MediaType.APPLICATION_JSON_VALUE)
     public Optional<IndexEntryDetailDTO> getEntry(@PathVariable final String uuid) {
-        return service.getEntryDetailDTO(uuid);
+        return indexEntryService.getEntryDetailDTO(uuid);
     }
 
     @PutMapping(path = "/{uuid}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -79,7 +77,7 @@ public class IndexEntryController {
             @RequestBody IndexEntryUpdateDTO reqDto,
             HttpServletRequest request
     ) throws RdfRepositoryException {
-        final Optional<IndexEntryDetailDTO> resDto = service.updateEntry(uuid, reqDto);
+        final Optional<IndexEntryDetailDTO> resDto = indexEntryService.updateEntry(uuid, reqDto);
         if (resDto.isPresent()) {
             final String clientUrl = resDto.get().getClientUrl();
             if (resDto.get().getPermit().equals(IndexEntryPermit.ACCEPTED)) {
@@ -96,26 +94,26 @@ public class IndexEntryController {
 
     @GetMapping(path = "/{uuid}/data", produces = "!application/json")
     public Model getEntryData(@PathVariable final String uuid) throws RdfRepositoryException {
-        return service.getEntryHarvestedData(uuid);
+        return indexEntryService.getEntryHarvestedData(uuid);
     }
 
     @DeleteMapping("/{uuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEntry(@PathVariable final String uuid) throws RdfRepositoryException {
-        service.deleteEntry(uuid);
+        indexEntryService.deleteEntry(uuid);
     }
 
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<IndexEntryDTO> getEntriesAll(
             @RequestParam(required = false, defaultValue = "accepted") String permit
     ) {
-        return service.getAllEntriesAsDTOs(permit);
+        return indexEntryService.getAllEntriesAsDTOs(permit);
     }
 
     @GetMapping(path = "/info", produces = MediaType.APPLICATION_JSON_VALUE)
     public IndexEntryInfoDTO getEntriesInfo(
             @RequestParam(required = false, defaultValue = "accepted") String permit
     ) {
-        return service.getEntriesInfo(permit);
+        return indexEntryService.getEntriesInfo(permit);
     }
 }
