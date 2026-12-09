@@ -251,13 +251,15 @@ public class IndexEntryService {
         return model;
     }
 
-    public Optional<IndexEntryDetailDTO> updateEntry(String uuid, IndexEntryUpdateDTO reqDto) {
+    /**
+     * Updates the {@code IndexEntry.permit} value if the entry exists and the value has changed.
+     */
+    public void updateEntry(String uuid, IndexEntryUpdateDTO permitDTO) {
         final Optional<IndexEntry> entry = getEntry(uuid);
-        if (entry.isPresent() && !reqDto.getPermit().equals(entry.get().getPermit())) {
-            entry.get().setPermit(reqDto.getPermit());
+        if (entry.isPresent() && !permitDTO.getPermit().equals(entry.get().getPermit())) {
+            entry.get().setPermit(permitDTO.getPermit());
             repository.save(entry.get());
         }
-        return getEntryDetailDTO(uuid);
     }
 
     public Optional<IndexEntry> getEntryByClientUrl(String clientUrl) {
