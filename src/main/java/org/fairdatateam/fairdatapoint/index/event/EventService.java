@@ -120,7 +120,7 @@ public class EventService {
 
         final Event event = incomingPingUtils.prepareEvent(reqDto, request, remoteAddr);
         eventRepository.save(event);
-        event.execute();
+        event.setExecutedNow();
         try {
             final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
             event.getIncomingPing().setNewEntry(indexEntryResult.created());
@@ -152,7 +152,7 @@ public class EventService {
         if (metadataRetrievalService.shouldRetrieve(event, retrievalSettings.getRateLimitWait())) {
             indexEntryService.saveEntry(event.getRelatedTo());
             eventRepository.save(event);
-            event.execute();
+            event.setExecutedNow();
 
             log.info("Retrieving metadata for {}", clientUrl);
             final Exchange exchange = metadataRetrievalService.retrieveRepositoryMetadata(clientUrl);
@@ -193,7 +193,7 @@ public class EventService {
             retrieval.setError("Rate limit reached (skipping)");
         }
         event.getRelatedTo().setLastRetrievalTime(Instant.now());
-        event.finish();
+        event.setFinishedNow();
         final Event newEvent = eventRepository.save(event);
         indexEntryService.saveEntry(newEvent.getRelatedTo());
     }
@@ -248,7 +248,7 @@ public class EventService {
         final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
         final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
         event.setRelatedTo(indexEntryResult.object());
-        event.finish();
+        event.setFinishedNow();
         return eventRepository.save(event);
     }
 
@@ -256,7 +256,7 @@ public class EventService {
     public Event acceptAdminTriggerAll(HttpServletRequest request) {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         final Event event = eventMapper.toAdminTriggerEvent(authentication, null, request.getRemoteAddr());
-        event.finish();
+        event.setFinishedNow();
         return eventRepository.save(event);
     }
 }
