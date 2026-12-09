@@ -22,7 +22,6 @@
  */
 package org.fairdatateam.fairdatapoint.index.entry;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
@@ -30,7 +29,6 @@ import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.fairdatateam.fairdatapoint.index.settings.IndexSettings;
 import org.fairdatateam.fairdatapoint.index.entry.dto.*;
-import org.fairdatateam.fairdatapoint.index.event.dto.PingDTO;
 import org.fairdatateam.fairdatapoint.index.RequiredEnabledIndexFeature;
 import org.fairdatateam.fairdatapoint.index.settings.IndexSettingsService;
 import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
@@ -196,34 +194,27 @@ public class IndexEntryService {
         return new IndexEntryInfoDTO(entriesCount);
     }
 
+    /**
+     * Returns a newly created {@code IndexEntry} for the specified FDP URL after saving it to the database.
+     */
     @RequiredEnabledIndexFeature
-    public IndexEntry storeEntry(@Valid PingDTO pingDTO) {
-        final String clientUrl = pingDTO.getClientUrl();
-        final Optional<IndexEntry> entity = repository.findByClientUrl(clientUrl);
+    public IndexEntry createNewEntry(String clientUrl) {
+        log.info("Creating new IndexEntry for {}", clientUrl);
         final Instant now = Instant.now();
+        final IndexEntry newIndexEntry = IndexEntry.builder()
+                .uuid(UUID.randomUUID().toString())
+                .clientUrl(clientUrl)
+                .registrationTime(now)
+                .modificationTime(now)
+                .build();
         final IndexSettings settings = indexSettingsService.getOrDefaults();
-
-        final IndexEntry entry;
-        if (entity.isPresent()) {
-            log.info("Updating timestamp of existing entry {}", clientUrl);
-            entry = entity.orElseThrow();
+        if (settings.getAutoPermit()) {
+            newIndexEntry.setPermit(IndexEntryPermit.ACCEPTED);
         }
         else {
-            log.info("Storing new entry {}", clientUrl);
-            entry = new IndexEntry();
-            entry.setUuid(UUID.randomUUID().toString());
-            entry.setClientUrl(clientUrl);
-            entry.setRegistrationTime(now);
-            if (settings.getAutoPermit()) {
-                entry.setPermit(IndexEntryPermit.ACCEPTED);
-            }
-            else {
-                entry.setPermit(IndexEntryPermit.PENDING);
-            }
+            newIndexEntry.setPermit(IndexEntryPermit.PENDING);
         }
-
-        entry.setModificationTime(now);
-        return repository.save(entry);
+        return repository.save(newIndexEntry);
     }
 
     @RequiredEnabledIndexFeature

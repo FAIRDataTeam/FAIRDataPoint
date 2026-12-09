@@ -126,7 +126,7 @@ public class EventService {
         eventRepository.save(event);
         event.execute();
         try {
-            final IndexEntry indexEntry = indexEntryService.storeEntry(reqDto);
+            final IndexEntry indexEntry = indexEntryService.createNewEntry(clientUrl);
             event.getIncomingPing()
                     .setNewEntry(indexEntry.getRegistrationTime().equals(indexEntry.getModificationTime()));
             event.getIncomingPing().getExchange().getResponse()
@@ -248,10 +248,10 @@ public class EventService {
 
     @RequiredEnabledIndexFeature
     public Event acceptAdminTrigger(HttpServletRequest request, PingDTO pingDTO) {
+        final String clientUrl = pingDTO.getClientUrl();
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final Event event =
-                eventMapper.toAdminTriggerEvent(authentication, pingDTO.getClientUrl(), request.getRemoteAddr());
-        final IndexEntry entry = indexEntryService.storeEntry(pingDTO);
+        final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
+        final IndexEntry entry = indexEntryService.createNewEntry(clientUrl);
         event.setRelatedTo(entry);
         event.finish();
         return eventRepository.save(event);
