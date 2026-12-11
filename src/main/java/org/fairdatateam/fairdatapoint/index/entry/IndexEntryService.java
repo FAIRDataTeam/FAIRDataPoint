@@ -227,6 +227,14 @@ public class IndexEntryService {
         return new OrCreateResult<>(repository.save(indexEntry), existingIndexEntry.isEmpty());
     }
 
+    /**
+     * Saves an {@code IndexEntry} to the database.
+     */
+    @RequiredEnabledIndexFeature
+    public void saveEntry(IndexEntry indexEntry) {
+        repository.save(indexEntry);
+    }
+
     @RequiredEnabledIndexFeature
     @PreAuthorize("hasRole('ADMIN')")
     public void deleteEntry(String uuid) throws RdfRepositoryException {
