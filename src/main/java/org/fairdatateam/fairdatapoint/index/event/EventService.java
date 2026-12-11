@@ -172,7 +172,7 @@ public class EventService {
             retrievalEvent.setExecutedNow();
 
             log.info("Retrieving metadata for {}", clientUrl);
-            final Exchange exchange = metadataRetrievalService.retrieveRepositoryMetadata(clientUrl);
+            final Exchange exchange = metadataRetrievalService.retrieveFDPMetadata(clientUrl);
             retrieval.setExchange(exchange);
 
             log.info("Processing result of metadata retrieval");

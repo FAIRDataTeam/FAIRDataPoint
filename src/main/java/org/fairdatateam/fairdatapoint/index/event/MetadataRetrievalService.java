@@ -144,7 +144,7 @@ public class MetadataRetrievalService {
      * {@code Exchange.response}. The {@code ExchangeState} is updated based on the request outcome.
      * Note that the HTTP request execution is synchronous, blocking until the HTTP response is obtained.
      */
-    public Exchange retrieveRepositoryMetadata(String clientUrl) {
+    public Exchange retrieveFDPMetadata(String clientUrl) {
         final Exchange exchange = new Exchange(ExchangeDirection.OUTGOING);
         try {
             // validate URL (RestClient only allows HTTP(S) and RestClientSecurityConfig filters allowable IP addresses)
