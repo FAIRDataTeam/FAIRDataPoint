@@ -188,7 +188,7 @@ public class MetadataRetrievalService {
         parser.parse(new StringReader(metadata), String.valueOf(StandardCharsets.UTF_8));
         final ArrayList<Statement> statements = new ArrayList<>(collector.getStatements());
 
-        return findRepository(statements).map(repository -> extractRepositoryMetadata(statements, repository));
+        return findFDPUri(statements).map(fdpUri -> extractRepositoryMetadata(statements, fdpUri));
     }
 
     private static RepositoryMetadata extractRepositoryMetadata(
@@ -227,11 +227,17 @@ public class MetadataRetrievalService {
         return repositoryMetadata;
     }
 
-    private static Optional<Resource> findRepository(ArrayList<Statement> statements) {
+    /**
+     * Returns the first found RDF subject IRI that represents an FDP from the specified list of statements.
+     */
+    private static Optional<IRI> findFDPUri(ArrayList<Statement> statements) {
         for (Statement statement : statements) {
-            if (statement.getPredicate().equals(RDF.TYPE)
-                    && REPOSITORY_TYPES.stream().anyMatch(statement.getObject()::equals)) {
-                return Optional.of(statement.getSubject());
+            if (
+                    statement.getPredicate().equals(RDF.TYPE)
+                    && REPOSITORY_TYPES.stream().anyMatch(statement.getObject()::equals)
+                    && statement.getSubject() instanceof IRI subjectUri
+            ) {
+                return Optional.of(subjectUri);
             }
         }
         return Optional.empty();
