@@ -37,8 +37,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-@Slf4j
 @Tag(name = "Index")
+@Slf4j
 @RestController
 @RequestMapping("/index/admin")
 @RequiredArgsConstructor
@@ -55,7 +55,7 @@ public class IndexAdminController {
     @PostMapping("/trigger")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void triggerSingleMetadataRetrievalAndHarvesting(
+    public void triggerMetadataRetrievalAndHarvestingForSingleIndexEntry(
             @RequestBody @Valid PingDTO pingDTO,
             HttpServletRequest request
     ) throws RdfRepositoryException {
@@ -74,7 +74,7 @@ public class IndexAdminController {
     @PostMapping("/trigger-all")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void triggerMetadataRetrieveAll(HttpServletRequest request) {
+    public void triggerMetadataRetrievalForAllIndexEntries(HttpServletRequest request) {
         final String remoteAddr = request.getRemoteAddr();
         log.info("Received admin trigger-all request from {}", remoteAddr);
         final Event event = eventService.createAdminTriggerAllEvent(remoteAddr);
