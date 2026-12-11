@@ -48,11 +48,14 @@ public class IndexAdminController {
 
     private final IndexEntryService indexEntryService;
 
+    /**
+     * Triggers basic metadata retrieval, followed by harvesting, for the FDP specified in the request body.
+     */
     @Operation(hidden = true)
     @PostMapping("/trigger")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void triggerMetadataRetrieve(
+    public void triggerMetadataRetrievalAndHarvestingForSingleIndexEntry(
             @RequestBody @Valid PingDTO pingDTO,
             HttpServletRequest request
     ) throws RdfRepositoryException {
@@ -64,11 +67,14 @@ public class IndexAdminController {
         indexEntryService.harvest(clientUrl);
     }
 
+    /**
+     * Triggers basic metadata retrieval for all registered FDPs. Does not trigger harvesting.
+     */
     @Operation(hidden = true)
     @PostMapping("/trigger-all")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void triggerMetadataRetrieveAll(HttpServletRequest request) {
+    public void triggerMetadataRetrievalForAllIndexEntries(HttpServletRequest request) {
         final String remoteAddr = request.getRemoteAddr();
         log.info("Received admin trigger-all request from {}", remoteAddr);
         final Event event = eventService.createAdminTriggerAllEvent(remoteAddr);

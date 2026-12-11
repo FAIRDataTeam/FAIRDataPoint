@@ -23,9 +23,7 @@
 package org.fairdatateam.fairdatapoint.index.http;
 
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.springframework.http.HttpRequest;
 
 import java.util.List;
