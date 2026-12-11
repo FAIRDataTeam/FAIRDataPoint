@@ -27,7 +27,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
-import org.fairdatateam.fairdatapoint.index.settings.IndexSettings;
 import org.fairdatateam.fairdatapoint.index.entry.dto.*;
 import org.fairdatateam.fairdatapoint.index.RequiredEnabledIndexFeature;
 import org.fairdatateam.fairdatapoint.index.settings.IndexSettingsService;
@@ -195,37 +194,36 @@ public class IndexEntryService {
     }
 
     /**
-     * Returns a newly created {@code IndexEntry} for the specified FDP URL after saving it to the database.
+     * Returns an {@code IndexEntry} for the specified {@code clientUrl}.
+     * If a matching entry exists, its {@code modificationTime} is updated before it is returned.
+     * If no matching entry is found, one is created and saved to the database.
      */
+    // todo: The modification time update for existing entries makes no sense: Convert to get-or-create in separate PR.
+    // todo: This implicitly assumes unique entry for clientUrl, but uniqueness is not enforced in the database.
+    //  As a result this method may cause concurrency problems (#1091). Better create a unique index in mongodb,
+    //  then try create and handle DuplicateKeyException with get.
     @RequiredEnabledIndexFeature
-    public IndexEntry createNewEntry(String clientUrl) {
-        if (repository.findByClientUrl(clientUrl).isPresent()) {
-            throw new RuntimeException("IndexEntry already exists for clientUrl");
-        }
-        log.info("Creating new IndexEntry for {}", clientUrl);
+    public IndexEntry updateOrCreateEntry(String clientUrl) {
+        final IndexEntry indexEntry;
+        final Optional<IndexEntry> optionalIndexEntry = repository.findByClientUrl(clientUrl);
         final Instant now = Instant.now();
-        final IndexEntry newIndexEntry = IndexEntry.builder()
-                .uuid(UUID.randomUUID().toString())
-                .clientUrl(clientUrl)
-                .registrationTime(now)
-                .modificationTime(now)
-                .build();
-        final IndexSettings settings = indexSettingsService.getOrDefaults();
-        if (settings.getAutoPermit()) {
-            newIndexEntry.setPermit(IndexEntryPermit.ACCEPTED);
+        if (optionalIndexEntry.isPresent()) {
+            log.info("Updating timestamp of existing IndexEntry for {}", clientUrl);
+            indexEntry = optionalIndexEntry.orElseThrow();
+            indexEntry.setModificationTime(now);
         }
         else {
-            newIndexEntry.setPermit(IndexEntryPermit.PENDING);
+            log.info("Creating new IndexEntry for {}", clientUrl);
+            final boolean autoPermit = indexSettingsService.getOrDefaults().getAutoPermit();
+            indexEntry = IndexEntry.builder()
+                    .uuid(UUID.randomUUID().toString())
+                    .clientUrl(clientUrl)
+                    .registrationTime(now)
+                    .modificationTime(now)
+                    .build();
+            indexEntry.setPermit(autoPermit ? IndexEntryPermit.ACCEPTED : IndexEntryPermit.PENDING);
         }
-        return repository.save(newIndexEntry);
-    }
-
-    /**
-     * Saves an {@code IndexEntry} to the database.
-     */
-    @RequiredEnabledIndexFeature
-    public void saveEntry(IndexEntry indexEntry) {
-        repository.save(indexEntry);
+        return repository.save(indexEntry);
     }
 
     @RequiredEnabledIndexFeature

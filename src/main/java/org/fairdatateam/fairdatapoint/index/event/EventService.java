@@ -121,25 +121,11 @@ public class EventService {
         eventRepository.save(event);
         event.execute();
         try {
-            final Optional<IndexEntry> optionalIndexEntry = indexEntryService.getEntryByClientUrl(clientUrl);
-            // indicate if a new entry will be created for this ping
-            event.getIncomingPing().setNewEntry(optionalIndexEntry.isEmpty());
-            final IndexEntry indexEntry;
-            if (optionalIndexEntry.isPresent()) {
-                // update modification time for existing entry
-                // todo: We're keeping the original behavior, but I think this is wrong:
-                //  The entry is not modified, so why update the timestamp?
-                indexEntry = optionalIndexEntry.orElseThrow();
-                indexEntry.setModificationTime(Instant.now());
-                indexEntryService.saveEntry(indexEntry);
-            }
-            else {
-                // create new entry
-                indexEntry = indexEntryService.createNewEntry(clientUrl);
-            }
-            // note these status codes are not used in the actual http response, so they may become inconsistent
-            // todo: keeping the original code for now, even though it does not match the actual response status code
-            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.CREATED.value());
+            final IndexEntry indexEntry = indexEntryService.updateOrCreateEntry(reqDto.getClientUrl());
+            event.getIncomingPing()
+                    .setNewEntry(indexEntry.getRegistrationTime().equals(indexEntry.getModificationTime()));
+            event.getIncomingPing().getExchange().getResponse()
+                    .setCode(HttpStatus.CREATED.value());
             event.setRelatedTo(indexEntry);
             log.info("Accepted incoming ping as a new event");
         }
@@ -260,9 +246,8 @@ public class EventService {
         final String clientUrl = pingDTO.getClientUrl();
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
-        final IndexEntry indexEntry = indexEntryService.getEntryByClientUrl(clientUrl)
-                .orElseGet(() -> indexEntryService.createNewEntry(clientUrl));
-        event.setRelatedTo(indexEntry);
+        final IndexEntry entry = indexEntryService.updateOrCreateEntry(clientUrl);
+        event.setRelatedTo(entry);
         event.finish();
         return eventRepository.save(event);
     }
