@@ -155,14 +155,23 @@ public class EventService {
         return eventRepository.save(event);
     }
 
-    private void processMetadataRetrieval(Event event) {
+    /**
+     * Retrieves the FDP metadata from the {@code Event}'s {@code IndexEntry} by looking up the {@code clientUrl},
+     * then parses the metadata and stores it on the {@code IndexEntry} that is linked to the {@code retrievalEvent}.
+     * The collected FDP metadata fields are defined in {@code MetadataRetrievalUtils.METADATA_MAPPING}.
+     * This method also sets the {@code IndexEntryState} to {@code Valid}, {@code Invalid}, or {@code Unreachable}
+     * (default is {@code Unknown}).
+     */
+    private void processMetadataRetrieval(Event retrievalEvent) {
         final IndexSettingsRetrieval retrievalSettings = indexSettingsService.getOrDefaults().getRetrieval();
-        final MetadataRetrieval retrieval = event.getMetadataRetrieval();
-        final String clientUrl = event.getRelatedTo().getClientUrl();
-        if (metadataRetrievalService.shouldRetrieve(event, retrievalSettings.getRateLimitWait())) {
-            indexEntryService.saveEntry(event.getRelatedTo());
-            eventRepository.save(event);
-            event.setExecutedNow();
+        final MetadataRetrieval retrieval = retrievalEvent.getMetadataRetrieval();
+        final IndexEntry indexEntry = retrievalEvent.getRelatedTo();
+        final String clientUrl = indexEntry.getClientUrl();
+
+        if (metadataRetrievalService.shouldRetrieve(retrievalEvent, retrievalSettings.getRateLimitWait())) {
+            indexEntryService.saveEntry(indexEntry);
+            eventRepository.save(retrievalEvent);
+            retrievalEvent.setExecutedNow();
 
             log.info("Retrieving metadata for {}", clientUrl);
             final Exchange exchange = metadataRetrievalService.retrieveRepositoryMetadata(clientUrl);
@@ -172,29 +181,29 @@ public class EventService {
             if (exchange.getState() == ExchangeState.Retrieved) {
                 try {
                     log.info("Parsing metadata for {}", clientUrl);
-                    final Optional<RepositoryMetadata> metadata =
-                            metadataRetrievalService.parseRepositoryMetadata(exchange.getResponse().getBody());
-                    if (metadata.isPresent()) {
-                        retrieval.setMetadata(metadata.get());
-                        event.getRelatedTo().setCurrentMetadata(metadata.get());
-                        event.getRelatedTo().setState(IndexEntryState.Valid);
+                    final Optional<RepositoryMetadata> fdpMetadata = metadataRetrievalService
+                            .parseRepositoryMetadata(exchange.getResponse().getBody());
+                    if (fdpMetadata.isPresent()) {
+                        retrieval.setMetadata(fdpMetadata.orElseThrow());
+                        indexEntry.setCurrentMetadata(fdpMetadata.orElseThrow());
+                        indexEntry.setState(IndexEntryState.Valid);
                         log.info("Storing metadata for {}", clientUrl);
-                        indexEntryService.saveEntry(event.getRelatedTo());
+                        indexEntryService.saveEntry(indexEntry);
                     }
                     else {
-                        log.info("Repository not found in metadata for {}", clientUrl);
-                        event.getRelatedTo().setState(IndexEntryState.Invalid);
-                        retrieval.setError("Repository not found in metadata");
+                        log.info("FDP not found in metadata for {}", clientUrl);
+                        indexEntry.setState(IndexEntryState.Invalid);
+                        retrieval.setError("FDP not found in metadata");
                     }
                 }
                 catch (Exception exception) {
                     log.info("Cannot parse metadata for {}", clientUrl);
-                    event.getRelatedTo().setState(IndexEntryState.Invalid);
+                    indexEntry.setState(IndexEntryState.Invalid);
                     retrieval.setError("Cannot parse metadata");
                 }
             }
             else {
-                event.getRelatedTo().setState(IndexEntryState.Unreachable);
+                indexEntry.setState(IndexEntryState.Unreachable);
                 log.info("Cannot retrieve metadata for {}: {}", clientUrl, exchange.getError());
             }
         }
@@ -202,10 +211,12 @@ public class EventService {
             log.info("Rate limit reached for {} (skipping metadata retrieval)", clientUrl);
             retrieval.setError("Rate limit reached (skipping)");
         }
-        event.getRelatedTo().setLastRetrievalTime(Instant.now());
-        event.setFinishedNow();
-        final Event newEvent = eventRepository.save(event);
-        indexEntryService.saveEntry(newEvent.getRelatedTo());
+        indexEntry.setLastRetrievalTime(Instant.now());
+        retrievalEvent.setFinishedNow();
+        final Event updatedRetrievalEvent = eventRepository.save(retrievalEvent);
+        // save the updated index entry (we save updatedRetrievalEvent.getRelatedTo() instead of indexEntry,
+        // even though they are currently exactly the same, because this is more robust w.r.t. future changes)
+        indexEntryService.saveEntry(updatedRetrievalEvent.getRelatedTo());
     }
 
     @Async
