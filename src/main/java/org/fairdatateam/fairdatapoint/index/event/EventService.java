@@ -32,7 +32,6 @@ import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryState;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
 import org.fairdatateam.fairdatapoint.index.event.dto.PingDTO;
-import org.fairdatateam.fairdatapoint.index.exception.IncorrectPingFormatException;
 import org.fairdatateam.fairdatapoint.index.exception.PingDeniedException;
 import org.fairdatateam.fairdatapoint.index.exception.RateLimitException;
 import org.fairdatateam.fairdatapoint.index.http.Exchange;
@@ -90,23 +89,14 @@ public class EventService {
         return indexEntryService.getEntry(indexEntryUuid).map(this::getEvents).orElse(List.of());
     }
 
-    @RequiredEnabledIndexFeature
-    @SneakyThrows
-    public Event acceptIncomingPing(PingDTO reqDto, HttpServletRequest request) {
-        final String clientUrl = reqDto.getClientUrl();
-        final String remoteAddr = request.getRemoteAddr();
+    /**
+     * Raises a {@code RateLimitException} if the rate limit is exceeded.
+     */
+    public void checkRateLimit(String remoteAddr) {
         final IndexSettingsPing pingSettings = indexSettingsService.getOrDefaults().getPing();
-
-        if (indexSettingsService.isPingDenied(clientUrl)) {
-            log.info("Received ping is denied");
-            throw new PingDeniedException(clientUrl);
-        }
-
         final Instant rateLimitSince = Instant.now().minus(pingSettings.getRateLimitDuration());
-        final List<Event> previousPings =
-                eventRepository.findAllByIncomingPingExchangeRemoteAddrAndCreatedAfter(
-                        remoteAddr, rateLimitSince
-                );
+        final List<Event> previousPings = eventRepository
+                .findAllByIncomingPingExchangeRemoteAddrAndCreatedAfter(remoteAddr, rateLimitSince);
         if (previousPings.size() > pingSettings.getRateLimitHits()) {
             log.warn("Rate limit for PING reached by {}", remoteAddr);
             throw new RateLimitException(String.format(
@@ -114,29 +104,53 @@ public class EventService {
                     remoteAddr, pingSettings.getRateLimitHits(), pingSettings.getRateLimitDuration().toString())
             );
         }
+    }
 
+    /**
+     * Creates a new incoming ping {@code Event} for a matching index entry in the database.
+     * Creates the index entry if necessary.
+     * Aborts if the {@code clientUrl} from the ping body is denied, e.g. if it contains "localhost".
+     */
+    @RequiredEnabledIndexFeature
+    @SneakyThrows
+    public Event createIncomingPingEvent(String clientUrl, HttpServletRequest request) {
+        // todo: Note that the events stored in the database contain an Exchange with copies of the ping Request and
+        //  corresponding Response. These are never used internally and are not exposed via the API (EventDTO only
+        //  contains uuid, type, created, and finished). So, it looks like this is only intended for audit or diagnostic
+        //  purposes, although that is not documented anywhere. These events can only be viewed by accessing mongodb
+        //  directly.
+
+        // abort if clientUrl matches denyList
+        if (indexSettingsService.isPingDenied(clientUrl)) {
+            log.info("Received ping is denied");
+            throw new PingDeniedException(clientUrl);
+        }
+
+        // create new event in database
         final Event event = incomingPingUtils.prepareEvent(clientUrl, request);
         eventRepository.save(event);
+
+        // populate the event with an index entry
+        // BEWARE: the IncomingPing.exchange stuff is only stored in mongodb but never really used...
         event.setExecutedNow();
         try {
             final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
             event.getIncomingPing().setNewEntry(indexEntryResult.created());
-            event.getIncomingPing().getExchange().getResponse()
-                    .setCode(HttpStatus.CREATED.value());
+            // note these status codes are not used in the actual http response, so they may become inconsistent
+            // todo: this already *is* inconsistent because the actual response status is NO_CONTENT
+            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.CREATED.value());
             event.setRelatedTo(indexEntryResult.object());
             log.info("Accepted incoming ping as a new event");
         }
         catch (Exception exception) {
-            final IncorrectPingFormatException nextException =
-                    new IncorrectPingFormatException("Could not parse PING: " + exception.getMessage());
+            log.error("Something went wrong updating the ping event with an index entry", exception);
+            // note these status codes are not used in the actual http response, so they may become inconsistent
+            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.INTERNAL_SERVER_ERROR.value());
             event.getIncomingPing().getExchange().getResponse()
-                    .setCode(HttpStatus.BAD_REQUEST.value());
-            event.getIncomingPing().getExchange().getResponse()
-                    .setBody(jsonMapper.writeValueAsString(nextException.getErrorDTO()));
+                    .setBody(jsonMapper.writeValueAsString(exception.getMessage()));
             event.setFinished(Instant.now());
             eventRepository.save(event);
-            log.info("Incoming ping has incorrect format: {}", exception.getMessage());
-            throw nextException;
+            throw exception;
         }
         event.setFinished(Instant.now());
         return eventRepository.save(event);
