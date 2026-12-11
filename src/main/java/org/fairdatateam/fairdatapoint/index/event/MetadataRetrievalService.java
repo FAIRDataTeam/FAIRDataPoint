@@ -24,6 +24,7 @@ package org.fairdatateam.fairdatapoint.index.event;
 
 import lombok.extern.slf4j.Slf4j;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
+import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.http.Exchange;
 import org.fairdatateam.fairdatapoint.index.http.ExchangeDirection;
 import org.fairdatateam.fairdatapoint.index.http.ExchangeState;
@@ -94,11 +95,15 @@ public class MetadataRetrievalService {
         this.restClient = restClientBuilder.build();
     }
 
-    public boolean shouldRetrieve(Event triggerEvent, Duration rateLimitWait) {
-        if (triggerEvent.getRelatedTo() == null) {
+    /**
+     * Returns true if the event has an index entry and the retrieval rate limit has not been exceeded.
+     */
+    public static boolean shouldRetrieveFDPMetadata(Event triggerEvent, Duration rateLimitWait) {
+        final IndexEntry indexEntry = triggerEvent.getRelatedTo();
+        if (indexEntry == null) {
             return false;
         }
-        final Instant lastRetrieval = triggerEvent.getRelatedTo().getLastRetrievalTime();
+        final Instant lastRetrieval = indexEntry.getLastRetrievalTime();
         if (lastRetrieval == null) {
             return true;
         }

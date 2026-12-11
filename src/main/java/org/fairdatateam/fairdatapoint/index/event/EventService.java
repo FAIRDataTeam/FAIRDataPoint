@@ -166,7 +166,7 @@ public class EventService {
         final IndexEntry indexEntry = retrievalEvent.getRelatedTo();
         final String clientUrl = indexEntry.getClientUrl();
 
-        if (metadataRetrievalService.shouldRetrieve(retrievalEvent, retrievalSettings.getRateLimitWait())) {
+        if (MetadataRetrievalService.shouldRetrieveFDPMetadata(retrievalEvent, retrievalSettings.getRateLimitWait())) {
             indexEntryService.saveEntry(indexEntry);
             eventRepository.save(retrievalEvent);
             retrievalEvent.setExecutedNow();
