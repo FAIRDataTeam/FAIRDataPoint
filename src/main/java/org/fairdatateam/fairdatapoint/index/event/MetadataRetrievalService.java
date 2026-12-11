@@ -33,7 +33,6 @@ import org.fairdatateam.fairdatapoint.rdf.vocabulary.DCAT3;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.FDP;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.R3D;
 import org.eclipse.rdf4j.model.IRI;
-import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
@@ -188,21 +187,27 @@ public class MetadataRetrievalService {
         parser.parse(new StringReader(metadata), String.valueOf(StandardCharsets.UTF_8));
         final ArrayList<Statement> statements = new ArrayList<>(collector.getStatements());
 
-        return findFDPUri(statements).map(fdpUri -> extractRepositoryMetadata(statements, fdpUri));
+        return findFDPUri(statements).map(fdpUri -> extractFDPMetadata(statements, fdpUri));
     }
 
-    private static RepositoryMetadata extractRepositoryMetadata(
-            ArrayList<Statement> statements, Resource repository
+    /**
+     * Returns a {@code RepositoryMetadata} (i.e. FDP metadata) object with {@code title}, {@code description},
+     * {@code version}, {@code publisher}, {@code publisherName}, and {@code country} (deprecated), extracted from the
+     * specified list of RDF statements.
+     */
+    private static RepositoryMetadata extractFDPMetadata(
+            ArrayList<Statement> statements, IRI fdpUri
     ) {
-        final RepositoryMetadata repositoryMetadata = new RepositoryMetadata();
-        repositoryMetadata.setMetadataVersion(VERSION);
-        repositoryMetadata.setRepositoryUri(repository.toString());
-
+        // initialize FDP metadata
+        final RepositoryMetadata fdpMetadata = new RepositoryMetadata();
+        fdpMetadata.setMetadataVersion(VERSION);
+        fdpMetadata.setRepositoryUri(fdpUri.toString());
+        // add title, description, version, publisher, and country, if present (see MAPPING)
         Value publisher = null;
         for (Statement statement : statements) {
-            if (statement.getSubject().equals(repository)) {
+            if (statement.getSubject().equals(fdpUri)) {
                 if (METADATA_MAPPING.containsKey(statement.getPredicate())) {
-                    repositoryMetadata.getMetadata()
+                    fdpMetadata.getMetadata()
                             .put(METADATA_MAPPING.get(
                                     statement.getPredicate()),
                                     statement.getObject().stringValue());
@@ -212,19 +217,18 @@ public class MetadataRetrievalService {
                 }
             }
         }
-
+        // add publisher name if present
         if (publisher != null) {
             for (Statement statement : statements) {
                 if (statement.getSubject().equals(publisher)) {
                     if (statement.getPredicate().equals(FOAF.NAME)) {
-                        repositoryMetadata.getMetadata()
+                        fdpMetadata.getMetadata()
                                 .put("publisherName", statement.getObject().stringValue());
                     }
                 }
             }
         }
-
-        return repositoryMetadata;
+        return fdpMetadata;
     }
 
     /**
