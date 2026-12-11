@@ -27,6 +27,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryState;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
@@ -121,12 +122,11 @@ public class EventService {
         eventRepository.save(event);
         event.execute();
         try {
-            final IndexEntry indexEntry = indexEntryService.updateOrCreateEntry(reqDto.getClientUrl());
-            event.getIncomingPing()
-                    .setNewEntry(indexEntry.getRegistrationTime().equals(indexEntry.getModificationTime()));
+            final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
+            event.getIncomingPing().setNewEntry(indexEntryResult.created());
             event.getIncomingPing().getExchange().getResponse()
                     .setCode(HttpStatus.CREATED.value());
-            event.setRelatedTo(indexEntry);
+            event.setRelatedTo(indexEntryResult.object());
             log.info("Accepted incoming ping as a new event");
         }
         catch (Exception exception) {
@@ -246,8 +246,8 @@ public class EventService {
         final String clientUrl = pingDTO.getClientUrl();
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
-        final IndexEntry entry = indexEntryService.updateOrCreateEntry(clientUrl);
-        event.setRelatedTo(entry);
+        final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
+        event.setRelatedTo(indexEntryResult.object());
         event.finish();
         return eventRepository.save(event);
     }

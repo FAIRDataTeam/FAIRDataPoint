@@ -24,6 +24,7 @@ package org.fairdatateam.fairdatapoint.index.entry;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
@@ -194,22 +195,22 @@ public class IndexEntryService {
     }
 
     /**
-     * Returns an {@code IndexEntry} for the specified {@code clientUrl}.
+     * Returns an {@code OrCreateResult} containing an {@code IndexEntry} object for the specified {@code clientUrl}.
      * If a matching entry exists, its {@code modificationTime} is updated before it is returned.
-     * If no matching entry is found, one is created and saved to the database.
+     * If no matching entry is found, one is created and saved to the database first.
      */
     // todo: The modification time update for existing entries makes no sense: Convert to get-or-create in separate PR.
     // todo: This implicitly assumes unique entry for clientUrl, but uniqueness is not enforced in the database.
     //  As a result this method may cause concurrency problems (#1091). Better create a unique index in mongodb,
     //  then try create and handle DuplicateKeyException with get.
     @RequiredEnabledIndexFeature
-    public IndexEntry updateOrCreateEntry(String clientUrl) {
+    public OrCreateResult<IndexEntry> updateOrCreateEntry(String clientUrl) {
         final IndexEntry indexEntry;
-        final Optional<IndexEntry> optionalIndexEntry = repository.findByClientUrl(clientUrl);
+        final Optional<IndexEntry> existingIndexEntry = repository.findByClientUrl(clientUrl);
         final Instant now = Instant.now();
-        if (optionalIndexEntry.isPresent()) {
+        if (existingIndexEntry.isPresent()) {
             log.info("Updating timestamp of existing IndexEntry for {}", clientUrl);
-            indexEntry = optionalIndexEntry.orElseThrow();
+            indexEntry = existingIndexEntry.orElseThrow();
             indexEntry.setModificationTime(now);
         }
         else {
@@ -223,7 +224,7 @@ public class IndexEntryService {
                     .build();
             indexEntry.setPermit(autoPermit ? IndexEntryPermit.ACCEPTED : IndexEntryPermit.PENDING);
         }
-        return repository.save(indexEntry);
+        return new OrCreateResult<>(repository.save(indexEntry), existingIndexEntry.isEmpty());
     }
 
     @RequiredEnabledIndexFeature
