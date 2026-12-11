@@ -27,6 +27,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryState;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
@@ -54,8 +55,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import static org.fairdatateam.fairdatapoint.index.event.MetadataRetrievalUtils.*;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -76,6 +75,8 @@ public class EventService {
     private final IncomingPingUtils incomingPingUtils;
 
     private final IndexSettingsService indexSettingsService;
+
+    private final MetadataRetrievalService metadataRetrievalService;
 
     public Iterable<Event> getEvents(IndexEntry indexEntry) {
         // TODO: make events pagination in the future
@@ -136,25 +137,11 @@ public class EventService {
         // BEWARE: the IncomingPing.exchange stuff is only stored in mongodb but never really used...
         event.setExecutedNow();
         try {
-            final Optional<IndexEntry> optionalIndexEntry = indexEntryService.getEntryByClientUrl(clientUrl);
-            // indicate if a new entry will be created for this ping
-            event.getIncomingPing().setNewEntry(optionalIndexEntry.isEmpty());
-            final IndexEntry indexEntry;
-            if (optionalIndexEntry.isPresent()) {
-                // update modification time for existing entry
-                // todo: We're keeping the original behavior, but I think this is wrong:
-                //  The entry is not modified, so why update the timestamp?
-                indexEntry = optionalIndexEntry.orElseThrow();
-                indexEntry.setModificationTime(Instant.now());
-                indexEntryService.saveEntry(indexEntry);
-            }
-            else {
-                // create new entry
-                indexEntry = indexEntryService.createNewEntry(clientUrl);
-            }
-            event.setRelatedTo(indexEntry);
+            final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
+            event.getIncomingPing().setNewEntry(indexEntryResult.created());
             // note these status codes are not used in the actual http response, so they may become inconsistent
-            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.NO_CONTENT.value());
+            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.CREATED.value());
+            event.setRelatedTo(indexEntryResult.object());
             log.info("Accepted incoming ping as a new event");
         }
         catch (Exception exception) {
@@ -184,20 +171,22 @@ public class EventService {
         final IndexEntry indexEntry = retrievalEvent.getRelatedTo();
         final String clientUrl = indexEntry.getClientUrl();
 
-        if (shouldRetrieveFDPMetadata(retrievalEvent, retrievalSettings.getRateLimitWait())) {
+        if (MetadataRetrievalService.shouldRetrieveFDPMetadata(retrievalEvent, retrievalSettings.getRateLimitWait())) {
             indexEntryService.saveEntry(indexEntry);
             eventRepository.save(retrievalEvent);
             retrievalEvent.setExecutedNow();
 
             log.info("Retrieving metadata for {}", clientUrl);
-            final Exchange exchange = retrieveFDPMetadata(clientUrl, retrievalSettings.getTimeout());
+            final Exchange exchange = metadataRetrievalService
+                    .retrieveFDPMetadata(clientUrl, retrievalSettings.getTimeout());
             retrieval.setExchange(exchange);
 
             log.info("Processing result of metadata retrieval");
             if (exchange.getState() == ExchangeState.Retrieved) {
                 try {
                     log.info("Parsing metadata for {}", clientUrl);
-                    final Optional<RepositoryMetadata> fdpMetadata = parseFDPMetadata(exchange.getResponse().getBody());
+                    final Optional<RepositoryMetadata> fdpMetadata = MetadataRetrievalService
+                            .parseFDPMetadata(exchange.getResponse().getBody());
                     if (fdpMetadata.isPresent()) {
                         retrieval.setMetadata(fdpMetadata.orElseThrow());
                         indexEntry.setCurrentMetadata(fdpMetadata.orElseThrow());
@@ -238,7 +227,7 @@ public class EventService {
     @RequiredEnabledIndexFeature
     public void triggerMetadataRetrieval(Event triggerEvent) {
         log.info("Metadata retrieval triggered by event {}", triggerEvent.getUuid());
-        final Iterable<Event> retrievalEvents = MetadataRetrievalUtils.prepareEvents(triggerEvent, indexEntryService);
+        final Iterable<Event> retrievalEvents = MetadataRetrievalService.prepareEvents(triggerEvent, indexEntryService);
         for (Event retrievalEvent : retrievalEvents) {
             // prepareEvents assigns the triggerEvent from IndexEntry to retrievalEvent, so the clientUrl must be the
             // same, but we'll log the actual value just in case prepareEvents is ever changed
@@ -289,9 +278,8 @@ public class EventService {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, remoteAddr);
         // get existing index entry or create a new one if necessary
-        final IndexEntry indexEntry = indexEntryService.getEntryByClientUrl(clientUrl)
-                .orElseGet(() -> indexEntryService.createNewEntry(clientUrl));
-        event.setRelatedTo(indexEntry);
+        final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
+        event.setRelatedTo(indexEntryResult.object());
         event.setFinishedNow();
         return eventRepository.save(event);
     }

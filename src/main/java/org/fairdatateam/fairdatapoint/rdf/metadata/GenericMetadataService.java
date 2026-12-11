@@ -32,10 +32,7 @@ import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.fairdatateam.fairdatapoint.common.error.ValidationException;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.FDP;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionCache;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
+import org.fairdatateam.fairdatapoint.resource.*;
 import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.fairdatateam.fairdatapoint.security.membership.MemberService;
 import org.fairdatateam.fairdatapoint.user.User;
@@ -79,13 +76,13 @@ public class GenericMetadataService implements MetadataService {
 
     @Override
     public Model create(
-            Model metadata, IRI uri, ResourceDefinition resourceDefinition
+            Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
         if (!resourceDefinition.isRoot()) {
             // 1. Check permissions
-            final String parentId = Optional.ofNullable(getParent(metadata))
+            final String parentUri = Optional.ofNullable(getParent(resourceMetadata))
                     .orElseThrow(() -> new ValidationException("Metadata has no parent")).stringValue();
-            if (!(getMemberService().checkPermission(parentId, Metadata.class, BasePermission.CREATE)
+            if (!(getMemberService().checkPermission(parentUri, Metadata.class, BasePermission.CREATE)
                     || getMemberService().checkRole(UserRole.ADMIN))) {
                 throw new ForbiddenException("You are not allowed to create a new entry");
             }
@@ -93,13 +90,13 @@ public class GenericMetadataService implements MetadataService {
 
         // 2. Store
         try {
-            metadataValidator.validate(metadata, uri, resourceDefinition);
-            metadataEnhancer.enhance(metadata, uri, resourceDefinition);
-            metadataRdfRepository.save(new ArrayList<>(metadata), uri);
-            updateParent(metadata, uri, resourceDefinition);
-            addPermissions(uri);
-            addState(uri);
-            return metadata;
+            metadataValidator.validate(resourceMetadata, resourceUri, resourceDefinition);
+            metadataEnhancer.enhance(resourceMetadata, resourceUri, resourceDefinition);
+            metadataRdfRepository.save(new ArrayList<>(resourceMetadata), resourceUri);
+            updateParentChain(resourceMetadata, resourceUri, resourceDefinition);
+            addPermissions(resourceUri);
+            addState(resourceUri);
+            return resourceMetadata;
         }
         catch (RdfRepositoryException exception) {
             throw new MetadataServiceException(exception.getMessage());
@@ -138,67 +135,123 @@ public class GenericMetadataService implements MetadataService {
 
     @Override
     @PreAuthorize("""
-            hasPermission(#uri.stringValue(),
+            hasPermission(#resourceUri.stringValue(),
             T(org.fairdatateam.fairdatapoint.rdf.metadata.Metadata).getName(), 'WRITE')
             or hasRole('ADMIN')
             """)
     public Model update(
-            Model metadata, IRI uri, ResourceDefinition resourceDefinition, boolean validate
+            Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition, boolean validate
     ) throws MetadataServiceException {
         try {
             if (validate) {
-                metadataValidator.validate(metadata, uri, resourceDefinition);
+                metadataValidator.validate(resourceMetadata, resourceUri, resourceDefinition);
             }
-            final Model oldMetadata = read(uri);
-            metadataEnhancer.enhance(metadata, uri, resourceDefinition, oldMetadata);
-            metadataRdfRepository.remove(uri);
-            metadataRdfRepository.save(new ArrayList<>(metadata), uri);
-            updateParent(metadata, uri, resourceDefinition);
-            return metadata;
+            final Model oldResourceMetadata = read(resourceUri);
+            metadataEnhancer.enhance(resourceMetadata, resourceUri, resourceDefinition, oldResourceMetadata);
+            metadataRdfRepository.removeNamedGraph(resourceUri);
+            metadataRdfRepository.save(new ArrayList<>(resourceMetadata), resourceUri);
+            updateParentChain(resourceMetadata, resourceUri, resourceDefinition);
+            return resourceMetadata;
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
         }
     }
 
+    /**
+     * Recursively deletes the specified resource and all its descendants from the triple store. This is done by
+     * drilling down to each leaf, removing the link from that leaf's parent and then deleting the leaf itself.
+     */
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    public void delete(IRI uri, ResourceDefinition rd) throws MetadataServiceException {
+    public void delete(IRI resourceUri, ResourceDefinition resourceDefinition) throws MetadataServiceException {
         try {
-            final Model metadata = read(uri);
+            final Model resourceMetadata = read(resourceUri);
 
-            // Delete all children
-            for (ResourceDefinitionChild child : rd.getChildren()) {
-                final String childRdUuid = child.getResourceDefinitionUuid();
-                final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(childRdUuid);
-                if (rdChild != null) {
-                    final List<IRI> children = getChildren(metadata, i(child.getRelationUri()));
-                    for (IRI childUri : children) {
-                        delete(childUri, rdChild);
+            // Recursive case
+
+            // Delete all children. Several child entries may share a relation (e.g. dcat:dataset
+            // for Datasets and for a resource type whose schema extends Dataset), and getChildren()
+            // selects by relation only. So the same child can be reached more than once, and via
+            // the entry for a different resource definition. Delete each child once, with its own
+            // resource definition; deleting it twice used to fail and leave the parent undeletable.
+            // A link to a child that no longer exists (e.g. left behind by such a failed delete)
+            // is skipped: there is nothing left to delete, and the link goes with the parent.
+            final Set<IRI> deletedChildren = new HashSet<>();
+            for (ContainerDefinition container : resourceDefinition.getChildren()) {
+                final String uuid = container.getResourceDefinitionUuid();
+                final ResourceDefinition childDefinition = resourceDefinitionCache.getByUuid(uuid);
+                if (childDefinition != null) {
+                    final List<IRI> childUris = getChildren(resourceMetadata, i(container.getRelationUri()));
+                    for (IRI childUri : childUris) {
+                        if (deletedChildren.add(childUri) && exists(childUri)) {
+                            // recursive call
+                            delete(childUri, resolveChildDefinition(resourceDefinition, childUri, childDefinition));
+                        }
                     }
                 }
             }
 
-            // Remove reference at parent
-            final Set<ResourceDefinition> rdParents =
-                    resourceDefinitionCache.getParentsByUuid(rd.getUuid());
-            // select parent based on URI prefix
-            for (ResourceDefinition rdParent : rdParents) {
-                final IRI parentUri = getParent(metadata);
+            // Base case
+
+            // Remove the member-relation statement that points from the parent to the current resource
+            // todo: clean up
+            final Set<ResourceDefinition> parentDefinitions = resourceDefinitionCache
+                    .getParentsByUuid(resourceDefinition.getUuid());
+            for (ResourceDefinition parentDefinition : parentDefinitions) {
+                // identify the parent via dcterms:isPartOf
+                final IRI parentUri = getParent(resourceMetadata);
                 final Model parentMetadata = read(parentUri);
-                for (ResourceDefinitionChild rdChild : rdParent.getChildren()) {
-                    if (rdChild.getResourceDefinitionUuid().equals(rd.getUuid())) {
-                        parentMetadata.remove(null, i(rdChild.getRelationUri()), uri);
-                        update(parentMetadata, parentUri, rdParent, false);
+                for (ContainerDefinition container : parentDefinition.getChildren()) {
+                    if (container.getResourceDefinitionUuid().equals(resourceDefinition.getUuid())) {
+                        parentMetadata.remove(null, i(container.getRelationUri()), resourceUri);
+                        update(parentMetadata, parentUri, parentDefinition, false);
                     }
                 }
             }
 
-            // Delete itself
-            metadataRdfRepository.remove(uri);
+            // Remove the named graph that represents the current resource
+            metadataRdfRepository.removeNamedGraph(resourceUri);
         }
         catch (RdfRepositoryException | MetadataServiceException exception) {
             throw new MetadataServiceException(exception.getMessage());
+        }
+    }
+
+    /**
+     * Returns true if the specified resource URI exists in the triple store.
+     */
+    private boolean exists(IRI resourceUri) {
+        try {
+            read(resourceUri);
+            return true;
+        }
+        catch (ResourceNotFoundException exception) {
+            return false;
+        }
+        catch (MetadataServiceException exception) {
+            // Not a missing record: let delete() run and report the real problem
+            return true;
+        }
+    }
+
+    /**
+     * Finds the resource definition of a child that is about to be deleted. The child's own
+     * definition (from its URL prefix) is used if it is one of the parent's child definitions;
+     * otherwise the definition of the child entry that reached it.
+     */
+    private ResourceDefinition resolveChildDefinition(
+            ResourceDefinition parentDefinition, IRI childUri, ResourceDefinition childDefinitionFallback
+    ) {
+        try {
+            final ResourceDefinition childDefinition = resourceDefinitionService.getByUrl(childUri.stringValue());
+            final boolean isChildOfParent = parentDefinition.getChildren().stream().anyMatch(
+                    container -> container.getResourceDefinitionUuid().equals(childDefinition.getUuid())
+            );
+            return isChildOfParent ? childDefinition : childDefinitionFallback;
+        }
+        catch (ResourceNotFoundException exception) {
+            return childDefinitionFallback;
         }
     }
 
@@ -217,33 +270,45 @@ public class GenericMetadataService implements MetadataService {
         }
     }
 
-    protected void updateParent(
-            Model metadata, IRI uri, ResourceDefinition resourceDefinition
+    /**
+     * Recursively adds RDF statements linking the parent to the specified resource using the member relation from the
+     * corresponding container definition. The parent is specified by {@code dcterms:isPartOf} in the resource metadata.
+     * This also recursively updates the {@code metadataModified} timestamp throughout the chain of parent resources,
+     * all the way up to the root FDP, to show that a resource has been created or updated somewhere in the FDP.
+     */
+    protected void updateParentChain(
+            Model resourceMetadata, IRI resourceUri, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
-        final IRI parent = MetadataGetter.getParent(metadata);
-        if (parent != null) {
-            final ResourceDefinition rdParent =
-                    resourceDefinitionService.getByUrl(parent.toString());
-            if (rdParent != null) {
+        final IRI parentUri = getParent(resourceMetadata);
+        if (parentUri != null) {
+            final ResourceDefinition parentDefinition = resourceDefinitionService.getByUrl(parentUri.toString());
+            if (parentDefinition != null) {
+                // recursive case
                 try {
+                    // create statements linking parent to child using the member relation from the container definition
+                    // todo: this is really only necessary for the initial call, so should not be recursive
+                    //  (only the timestamp update must be recursive because it needs to propagated up the parent chain)
                     final List<Statement> statements = new ArrayList<>();
-                    for (ResourceDefinitionChild rdChild : rdParent.getChildren()) {
-                        if (rdChild.getResourceDefinitionUuid()
-                                .equals(resourceDefinition.getUuid())) {
-                            statements.add(s(parent, i(rdChild.getRelationUri()), uri));
+                    for (ContainerDefinition container : parentDefinition.getChildren()) {
+                        if (container.getResourceDefinitionUuid().equals(resourceDefinition.getUuid())) {
+                            statements.add(s(parentUri, i(container.getRelationUri()), resourceUri));
                         }
                     }
-                    metadataRdfRepository.removeStatement(parent, FDP.METADATAMODIFIED, null, parent);
-                    statements.add(s(parent, FDP.METADATAMODIFIED, l(OffsetDateTime.now())));
-                    metadataRdfRepository.save(statements, parent);
+                    // update modified timestamp
+                    statements.add(s(parentUri, FDP.METADATAMODIFIED, l(OffsetDateTime.now())));
+                    metadataRdfRepository.removeStatement(parentUri, FDP.METADATAMODIFIED, null, parentUri);
+                    // save to triple store
+                    metadataRdfRepository.save(statements, parentUri);
                 }
                 catch (RdfRepositoryException exception) {
                     throw new MetadataServiceException("Problem with updating parent timestamp");
                 }
-                final Model parentMetadata = read(parent);
-                updateParent(parentMetadata, parent, rdParent);
+                // recursion
+                final Model parentMetadata = read(parentUri);
+                updateParentChain(parentMetadata, parentUri, parentDefinition);
             }
         }
+        // base case (root fdp has no parent)
     }
 
     private void addPermissions(IRI uri) {

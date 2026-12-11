@@ -23,12 +23,10 @@
 package org.fairdatateam.fairdatapoint.rdf.metadata;
 
 import lombok.RequiredArgsConstructor;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
+import org.eclipse.rdf4j.model.Value;
+import org.fairdatateam.fairdatapoint.resource.*;
 import org.fairdatateam.fairdatapoint.actuator.AppInfoContributor;
 import org.fairdatateam.fairdatapoint.profile.ProfileService;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionCache;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.DATACITE;
 import org.fairdatateam.fairdatapoint.rdf.vocabulary.FDP;
@@ -159,19 +157,22 @@ public class MetadataEnhancer {
      * <code>ldp:hasMemberRelation</code>, <code>ldp:contains</code>, and a <code>dcterms:title</code>
      */
     public void enhanceWithLinks(
-            IRI entityUri, Model entity, ResourceDefinition resourceDefinition, String url, Model resultRdf
+            IRI entityUri, Model entity, ResourceDefinition resourceDefinition, String baseUrl, Model resultRdf
     ) {
-        for (ResourceDefinitionChild child : resourceDefinition.getChildren()) {
-            final ResourceDefinition rdChild = resourceDefinitionCache.getByUuid(child.getResourceDefinitionUuid());
-            final IRI container = i(format("%s/%s/", url, rdChild.getUrlPrefix()));
-
-            resultRdf.add(container, RDF.TYPE, LDP.DIRECT_CONTAINER);
-            resultRdf.add(container, DCTERMS.TITLE, l(child.getListView().getTitle()));
-            resultRdf.add(container, LDP.MEMBERSHIP_RESOURCE, entityUri);
-            resultRdf.add(container, LDP.HAS_MEMBER_RELATION, i(child.getRelationUri()));
-            for (org.eclipse.rdf4j.model.Value childUri : getObjectsBy(entity, entityUri, i(child.getRelationUri()))) {
-                resultRdf.add(container, LDP.CONTAINS, i(childUri.stringValue()));
+        for (ContainerDefinition container : resourceDefinition.getChildren()) {
+            // construct container URL based on the prefix from the specified resource definition
+            final ResourceDefinition childDefinition = resourceDefinitionCache
+                    .getByUuid(container.getResourceDefinitionUuid());
+            final IRI containerUrl = i(format("%s/%s/", baseUrl, childDefinition.getUrlPrefix()));
+            // add LDP Direct Container statements
+            resultRdf.add(containerUrl, RDF.TYPE, LDP.DIRECT_CONTAINER);
+            resultRdf.add(containerUrl, LDP.MEMBERSHIP_RESOURCE, entityUri);
+            resultRdf.add(containerUrl, LDP.HAS_MEMBER_RELATION, i(container.getRelationUri()));
+            for (Value childUri : getObjectsBy(entity, entityUri, i(container.getRelationUri()))) {
+                resultRdf.add(containerUrl, LDP.CONTAINS, i(childUri.stringValue()));
             }
+            // add title
+            resultRdf.add(containerUrl, DCTERMS.TITLE, l(container.getListView().getTitle()));
         }
     }
 

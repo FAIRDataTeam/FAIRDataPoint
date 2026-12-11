@@ -29,7 +29,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
+import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionLink;
 
 import java.util.List;
@@ -51,7 +51,7 @@ public class ResourceDefinitionChangeDTO {
 
     @NotNull
     @Valid
-    private List<ResourceDefinitionChild> children;
+    private List<ContainerDefinition> children;
 
     @NotNull
     @Valid

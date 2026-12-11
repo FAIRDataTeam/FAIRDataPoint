@@ -191,7 +191,7 @@
         <property name="fileExtensions" value="java"/>
         <property name="max" value="120"/>
         <!-- allow long single words (e.g. urls) in javadoc and inline comments -->
-        <property name="ignorePattern" value="^ *(\*|\/{2}) *([^ ]+|\{@code .*|&lt;a href=&quot;[^&quot;]+&quot;&gt;)$"/>
+        <property name="ignorePattern" value="^ *(\*|\/{2}) *([^ ]+|\{@code .*|@see .*|&lt;a href=&quot;[^&quot;]+&quot;&gt;)$"/>
     </module>
 
     <!-- Whitespace -->

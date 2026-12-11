@@ -23,11 +23,18 @@
 package org.fairdatateam.fairdatapoint.index.http;
 
 import jakarta.servlet.http.HttpServletRequest;
+<<<<<<< HEAD
 import lombok.*;
+=======
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.http.HttpRequest;
+>>>>>>> master
 
-import java.net.http.HttpRequest;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Data
 @NoArgsConstructor
@@ -35,8 +42,13 @@ import java.util.Map;
 public class Request {
     private String method;
     private String url;
+<<<<<<< HEAD
     private Map<String, List<String>> headers;
     private String body;
+=======
+    private String body;
+    private Map<String, List<String>> headers;
+>>>>>>> master
 
     public void setFromHttpServletRequest(HttpServletRequest request) {
         method = request.getMethod();
@@ -44,9 +56,9 @@ public class Request {
     }
 
     public void setFromHttpRequest(HttpRequest request) {
-        method = request.method();
-        url = request.uri().toString();
-        body = request.bodyPublisher().map(Object::toString).orElse(null);
-        headers = request.headers().map();
+        method = request.getMethod().toString();
+        url = request.getURI().toString();
+        headers = request.getHeaders().headerSet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
     }
 }

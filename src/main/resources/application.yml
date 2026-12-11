@@ -14,9 +14,14 @@ spring:
         qualifier-delimiter: _
   http:
     clients:
+      # explicitly use the org.apache.httpcomponents client
+      imperative:
+        factory: http_components
       # https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration
       connect-timeout: 5s
       read-timeout: 5s
+      # index functionality requires the ability to follow redirects, e.g. from purl.org or w3id.org
+      redirects: follow
   mongodb:
     representation:
       uuid: standard

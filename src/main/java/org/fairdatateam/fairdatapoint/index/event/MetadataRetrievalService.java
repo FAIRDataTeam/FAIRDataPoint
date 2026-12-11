@@ -22,6 +22,7 @@
  */
 package org.fairdatateam.fairdatapoint.index.event;
 
+import lombok.extern.slf4j.Slf4j;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.http.Exchange;
@@ -41,14 +42,17 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.RDFParser;
 import org.eclipse.rdf4j.rio.Rio;
 import org.eclipse.rdf4j.rio.helpers.StatementCollector;
-import org.springframework.http.HttpHeaders;
+import org.springframework.boot.http.client.FilteredHostException;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -57,7 +61,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class MetadataRetrievalUtils {
+@Slf4j
+@Service
+public class MetadataRetrievalService {
 
     private static final Integer VERSION = 1;
 
@@ -77,11 +83,16 @@ public class MetadataRetrievalUtils {
             R3D.COUNTRY, "country"
     );
 
-    // todo: replace by RestClient (#1035)
-    private static final HttpClient CLIENT = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_2)
-            .followRedirects(HttpClient.Redirect.ALWAYS)
-            .build();
+    private static final MediaType TURTLE = MediaType.parseMediaType(RDFFormat.TURTLE.getDefaultMIMEType());
+
+    private final RestClient restClient;
+
+    /**
+     * Constructor (autowired)
+     */
+    public MetadataRetrievalService(RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
+    }
 
     /**
      * Returns true if the event has an index entry and the retrieval rate limit has not been exceeded.
@@ -134,33 +145,34 @@ public class MetadataRetrievalUtils {
      * {@code Exchange.response}. The {@code ExchangeState} is updated based on the request outcome.
      * Note that the HTTP request execution is synchronous, blocking until the HTTP response is obtained.
      */
-    public static Exchange retrieveFDPMetadata(String clientUrl, Duration timeout) {
+    public Exchange retrieveFDPMetadata(String clientUrl, Duration timeout) {
         final Exchange exchange = new Exchange(ExchangeDirection.OUTGOING);
         try {
-            // define request
-            final HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(clientUrl))
-                    .timeout(timeout)
-                    .header(HttpHeaders.ACCEPT, RDFFormat.TURTLE.getDefaultMIMEType())
-                    .GET().build();
-            exchange.getRequest().setFromHttpRequest(request);
-            exchange.setState(ExchangeState.Requested);
+            // validate URL (RestClient only allows HTTP(S) and RestClientSecurityConfig filters allowable IP addresses)
+            final URI clientURI = new URI(clientUrl);
             // execute request (blocking)
-            final HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            exchange.getResponse().setFromHttpResponse(response);
-            exchange.setState(ExchangeState.Retrieved);
+            restClient.method(HttpMethod.GET)
+                    .uri(clientURI)
+                    .headers(httpHeaders -> httpHeaders.setAccept(List.of(TURTLE)))
+                    .exchange((request, response) -> {
+                        // update exchange with request info
+                        exchange.getRequest().setFromHttpRequest(request);
+                        exchange.setState(ExchangeState.Requested);
+                        // update exchange with response info
+                        exchange.getResponse().setFromConvertibleClientHttpResponse(response);
+                        if (response.getStatusCode().is2xxSuccessful()) {
+                            exchange.setState(ExchangeState.Retrieved);
+                        }
+                        else {
+                            exchange.setState(ExchangeState.Failed);
+                        }
+                        return exchange.getResponse().getBody();
+                    });
         }
-        catch (InterruptedException exception) {
-            exchange.setState(ExchangeState.Timeout);
-            exchange.setError("Timeout");
-        }
-        catch (IllegalArgumentException exception) {
+        catch (FilteredHostException | ResourceAccessException | URISyntaxException exception) {
+            log.error("Metadata retrieval failed", exception);
             exchange.setState(ExchangeState.Failed);
-            exchange.setError("Invalid URI: " + exception.getMessage());
-        }
-        catch (IOException exception) {
-            exchange.setState(ExchangeState.Failed);
-            exchange.setError("IO error: " + exception.getMessage());
+            exchange.setError(exception.getMessage());
         }
         return exchange;
     }

@@ -23,17 +23,14 @@
 package org.fairdatateam.fairdatapoint.dashboard;
 
 import lombok.RequiredArgsConstructor;
+import org.fairdatateam.fairdatapoint.resource.*;
 import org.fairdatateam.fairdatapoint.security.membership.MemberDTO;
 import org.fairdatateam.fairdatapoint.security.membership.MembershipDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.Metadata;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionChild;
 import org.fairdatateam.fairdatapoint.security.membership.MemberService;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataService;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataServiceException;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataStateService;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionCache;
-import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.Value;
@@ -73,14 +70,14 @@ public class DashboardService {
             IRI metadataUri, Model model, ResourceDefinition resourceDefinition
     ) throws MetadataServiceException {
         final List<DashboardItemDTO> children = new ArrayList<>();
-        for (ResourceDefinitionChild rdChild : resourceDefinition.getChildren()) {
-            final IRI relationUri = i(rdChild.getRelationUri());
-            for (Value childUri : getObjectsBy(model, metadataUri, relationUri)) {
+        for (ContainerDefinition container : resourceDefinition.getChildren()) {
+            final IRI memberRelationUri = i(container.getRelationUri());
+            for (Value childUri : getObjectsBy(model, metadataUri, memberRelationUri)) {
                 final IRI childIri = i(childUri.stringValue());
                 final DashboardItemDTO child = getDashboardItem(
                         childIri,
                         metadataService.read(childIri),
-                        resourceDefinitionCache.getByUuid(rdChild.getResourceDefinitionUuid())
+                        resourceDefinitionCache.getByUuid(container.getResourceDefinitionUuid())
                 );
                 children.add(child);
             }

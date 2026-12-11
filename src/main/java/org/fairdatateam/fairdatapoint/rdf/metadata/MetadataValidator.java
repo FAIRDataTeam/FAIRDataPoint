@@ -70,19 +70,19 @@ public class MetadataValidator {
         }
 
         // 2. Get parent resource definition
-        final ResourceDefinition rdParent = resourceDefinitionService.getByUrl(parent.toString());
-        if (rdParent
+        final ResourceDefinition parentDefinition = resourceDefinitionService.getByUrl(parent.toString());
+        if (parentDefinition
                 .getChildren()
                 .stream()
-                .noneMatch(rdChild -> rdChild.getResourceDefinitionUuid().equals(definition.getUuid()))
+                .noneMatch(container -> container.getResourceDefinitionUuid().equals(definition.getUuid()))
         ) {
-            throw new ValidationException(format("Parent is not of correct type (RD: %s)", rdParent.getName()));
+            throw new ValidationException(format("Parent is not of correct type (RD: %s)", parentDefinition.getName()));
         }
 
         // 3. Check correctness of parent type
         try {
             // select parent based on URI prefix
-            for (String rdfType : resourceDefinitionService.getTargetClassUris(rdParent)) {
+            for (String rdfType : resourceDefinitionService.getTargetClassUris(parentDefinition)) {
                 if (!metadataRdfRepository.checkExistence(parent, RDF.TYPE, i(rdfType))) {
                     throw new ValidationException(format("Parent is not of type (missing type: %s)", rdfType));
                 }
