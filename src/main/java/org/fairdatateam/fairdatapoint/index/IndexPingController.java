@@ -55,9 +55,8 @@ public class IndexPingController {
 
     @Operation(
             description = """
-                    Ping this index endpoint once to register a new FAIR Data Point. After registration, subsequent
-                    pings are ignored. A rate limit applies, both per IP, within a period of time, and per URL in the
-                    request body.""",
+                    Ping this index endpoint to register a new FAIR Data Point.
+                    A rate limit applies, both per IP, within a period of time, and per URL in the request body.""",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Ping payload with FAIR Data Point URL",
                     required = true,
