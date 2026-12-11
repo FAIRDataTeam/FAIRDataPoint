@@ -53,7 +53,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -88,9 +87,7 @@ public class EventService {
 
     @RequiredEnabledIndexFeature
     public Iterable<Event> getEvents(String indexEntryUuid) {
-        return indexEntryService
-                .getEntry(indexEntryUuid)
-                .map(this::getEvents).orElse(Collections.emptyList());
+        return indexEntryService.getEntry(indexEntryUuid).map(this::getEvents).orElse(List.of());
     }
 
     @RequiredEnabledIndexFeature
