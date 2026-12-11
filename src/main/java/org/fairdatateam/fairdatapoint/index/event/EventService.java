@@ -31,8 +31,6 @@ import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryState;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
-import org.fairdatateam.fairdatapoint.index.event.dto.PingDTO;
-import org.fairdatateam.fairdatapoint.index.exception.IncorrectPingFormatException;
 import org.fairdatateam.fairdatapoint.index.exception.PingDeniedException;
 import org.fairdatateam.fairdatapoint.index.exception.RateLimitException;
 import org.fairdatateam.fairdatapoint.index.http.Exchange;
@@ -53,7 +51,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -64,23 +61,23 @@ public class EventService {
 
     private static final int PAGE_SIZE = 10;
 
-    private final JsonMapper jsonMapper;
-
-    private final ThreadPoolTaskExecutor executor;
+    private final EventMapper eventMapper;
 
     private final EventRepository eventRepository;
 
-    private final IndexEntryService indexEntryService;
-
-    private final EventMapper eventMapper;
-
     private final IncomingPingUtils incomingPingUtils;
+
+    private final IndexEntryService indexEntryService;
 
     private final IndexSettingsService indexSettingsService;
 
+    private final JsonMapper jsonMapper;
+
     private final MetadataRetrievalService metadataRetrievalService;
 
-    public Iterable<Event> getEvents(IndexEntry indexEntry) {
+    private final ThreadPoolTaskExecutor executor;
+
+    private Iterable<Event> getEvents(IndexEntry indexEntry) {
         // TODO: make events pagination in the future
         return eventRepository.getAllByRelatedTo(indexEntry,
                 PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "created")));
@@ -88,28 +85,15 @@ public class EventService {
 
     @RequiredEnabledIndexFeature
     public Iterable<Event> getEvents(String indexEntryUuid) {
-        return indexEntryService
-                .getEntry(indexEntryUuid)
-                .map(this::getEvents).orElse(Collections.emptyList());
+        return indexEntryService.getEntry(indexEntryUuid).map(this::getEvents).orElse(List.of());
     }
 
-    @RequiredEnabledIndexFeature
-    @SneakyThrows
-    public Event acceptIncomingPing(PingDTO reqDto, HttpServletRequest request) {
-        final String clientUrl = reqDto.getClientUrl();
-        final String remoteAddr = request.getRemoteAddr();
+    /** Raises a {@code RateLimitException} if the rate limit is exceeded. */
+    public void checkRateLimit(String remoteAddr) {
         final IndexSettingsPing pingSettings = indexSettingsService.getOrDefaults().getPing();
-
-        if (indexSettingsService.isPingDenied(clientUrl)) {
-            log.info("Received ping is denied");
-            throw new PingDeniedException(clientUrl);
-        }
-
         final Instant rateLimitSince = Instant.now().minus(pingSettings.getRateLimitDuration());
-        final List<Event> previousPings =
-                eventRepository.findAllByIncomingPingExchangeRemoteAddrAndCreatedAfter(
-                        remoteAddr, rateLimitSince
-                );
+        final List<Event> previousPings = eventRepository
+                .findAllByIncomingPingExchangeRemoteAddrAndCreatedAfter(remoteAddr, rateLimitSince);
         if (previousPings.size() > pingSettings.getRateLimitHits()) {
             log.warn("Rate limit for PING reached by {}", remoteAddr);
             throw new RateLimitException(String.format(
@@ -117,74 +101,107 @@ public class EventService {
                     remoteAddr, pingSettings.getRateLimitHits(), pingSettings.getRateLimitDuration().toString())
             );
         }
+    }
 
-        final Event event = incomingPingUtils.prepareEvent(reqDto, request, remoteAddr);
+    /**
+     * Creates a new incoming ping {@code Event} for a matching index entry in the database.
+     * Creates the index entry if necessary.
+     * Aborts if the {@code clientUrl} from the ping body is denied, e.g. if it contains "localhost".
+     */
+    @RequiredEnabledIndexFeature
+    @SneakyThrows
+    public Event createIncomingPingEvent(String clientUrl, HttpServletRequest request) {
+        // todo: Note that the events stored in the database contain an Exchange with copies of the ping Request and
+        //  corresponding Response. These are never used internally and are not exposed via the API (EventDTO only
+        //  contains uuid, type, created, and finished). So, it looks like this is only intended for audit or diagnostic
+        //  purposes, although that is not documented anywhere. These events can only be viewed by accessing mongodb
+        //  directly.
+
+        // abort if clientUrl matches denyList
+        if (indexSettingsService.isPingDenied(clientUrl)) {
+            log.info("Received ping is denied");
+            throw new PingDeniedException(clientUrl);
+        }
+
+        // create new event in database
+        final Event event = incomingPingUtils.prepareEvent(clientUrl, request);
         eventRepository.save(event);
-        event.execute();
+
+        // populate the event with an index entry
+        // BEWARE: the IncomingPing.exchange stuff is only stored in mongodb but never really used...
+        event.setExecutedNow();
         try {
             final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
             event.getIncomingPing().setNewEntry(indexEntryResult.created());
-            event.getIncomingPing().getExchange().getResponse()
-                    .setCode(HttpStatus.CREATED.value());
+            // note these status codes are not used in the actual http response, so they may become inconsistent
+            // todo: this already *is* inconsistent because the actual response status is NO_CONTENT
+            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.CREATED.value());
             event.setRelatedTo(indexEntryResult.object());
             log.info("Accepted incoming ping as a new event");
         }
         catch (Exception exception) {
-            final IncorrectPingFormatException nextException =
-                    new IncorrectPingFormatException("Could not parse PING: " + exception.getMessage());
+            log.error("Something went wrong updating the ping event with an index entry", exception);
+            // note these status codes are not used in the actual http response, so they may become inconsistent
+            event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.INTERNAL_SERVER_ERROR.value());
             event.getIncomingPing().getExchange().getResponse()
-                    .setCode(HttpStatus.BAD_REQUEST.value());
-            event.getIncomingPing().getExchange().getResponse()
-                    .setBody(jsonMapper.writeValueAsString(nextException.getErrorDTO()));
+                    .setBody(jsonMapper.writeValueAsString(exception.getMessage()));
             event.setFinished(Instant.now());
             eventRepository.save(event);
-            log.info("Incoming ping has incorrect format: {}", exception.getMessage());
-            throw nextException;
+            throw exception;
         }
         event.setFinished(Instant.now());
         return eventRepository.save(event);
     }
 
-    private void processMetadataRetrieval(Event event) {
+    /**
+     * Retrieves the FDP metadata from the {@code Event}'s {@code IndexEntry} by looking up the {@code clientUrl},
+     * then parses the metadata and stores it on the {@code IndexEntry} that is linked to the {@code retrievalEvent}.
+     * The collected FDP metadata fields are defined in {@code MetadataRetrievalUtils.METADATA_MAPPING}.
+     * This method also sets the {@code IndexEntryState} to {@code Valid}, {@code Invalid}, or {@code Unreachable}
+     * (default is {@code Unknown}).
+     */
+    private void processMetadataRetrieval(Event retrievalEvent) {
         final IndexSettingsRetrieval retrievalSettings = indexSettingsService.getOrDefaults().getRetrieval();
-        final MetadataRetrieval retrieval = event.getMetadataRetrieval();
-        final String clientUrl = event.getRelatedTo().getClientUrl();
-        if (metadataRetrievalService.shouldRetrieve(event, retrievalSettings.getRateLimitWait())) {
-            indexEntryService.saveEntry(event.getRelatedTo());
-            eventRepository.save(event);
-            event.execute();
+        final MetadataRetrieval retrieval = retrievalEvent.getMetadataRetrieval();
+        final IndexEntry indexEntry = retrievalEvent.getRelatedTo();
+        final String clientUrl = indexEntry.getClientUrl();
+
+        if (MetadataRetrievalService.shouldRetrieveFDPMetadata(retrievalEvent, retrievalSettings.getRateLimitWait())) {
+            indexEntryService.saveEntry(indexEntry);
+            eventRepository.save(retrievalEvent);
+            retrievalEvent.setExecutedNow();
 
             log.info("Retrieving metadata for {}", clientUrl);
-            final Exchange exchange = metadataRetrievalService.retrieveRepositoryMetadata(clientUrl);
+            final Exchange exchange = metadataRetrievalService.retrieveFDPMetadata(clientUrl);
             retrieval.setExchange(exchange);
 
             log.info("Processing result of metadata retrieval");
             if (exchange.getState() == ExchangeState.Retrieved) {
                 try {
                     log.info("Parsing metadata for {}", clientUrl);
-                    final Optional<RepositoryMetadata> metadata =
-                            metadataRetrievalService.parseRepositoryMetadata(exchange.getResponse().getBody());
-                    if (metadata.isPresent()) {
-                        retrieval.setMetadata(metadata.get());
-                        event.getRelatedTo().setCurrentMetadata(metadata.get());
-                        event.getRelatedTo().setState(IndexEntryState.Valid);
+                    final Optional<RepositoryMetadata> fdpMetadata = MetadataRetrievalService
+                            .parseFDPMetadata(exchange.getResponse().getBody());
+                    if (fdpMetadata.isPresent()) {
+                        retrieval.setMetadata(fdpMetadata.orElseThrow());
+                        indexEntry.setCurrentMetadata(fdpMetadata.orElseThrow());
+                        indexEntry.setState(IndexEntryState.Valid);
                         log.info("Storing metadata for {}", clientUrl);
-                        indexEntryService.saveEntry(event.getRelatedTo());
+                        indexEntryService.saveEntry(indexEntry);
                     }
                     else {
-                        log.info("Repository not found in metadata for {}", clientUrl);
-                        event.getRelatedTo().setState(IndexEntryState.Invalid);
-                        retrieval.setError("Repository not found in metadata");
+                        log.info("FDP not found in metadata for {}", clientUrl);
+                        indexEntry.setState(IndexEntryState.Invalid);
+                        retrieval.setError("FDP not found in metadata");
                     }
                 }
                 catch (Exception exception) {
                     log.info("Cannot parse metadata for {}", clientUrl);
-                    event.getRelatedTo().setState(IndexEntryState.Invalid);
+                    indexEntry.setState(IndexEntryState.Invalid);
                     retrieval.setError("Cannot parse metadata");
                 }
             }
             else {
-                event.getRelatedTo().setState(IndexEntryState.Unreachable);
+                indexEntry.setState(IndexEntryState.Unreachable);
                 log.info("Cannot retrieve metadata for {}: {}", clientUrl, exchange.getError());
             }
         }
@@ -192,25 +209,29 @@ public class EventService {
             log.info("Rate limit reached for {} (skipping metadata retrieval)", clientUrl);
             retrieval.setError("Rate limit reached (skipping)");
         }
-        event.getRelatedTo().setLastRetrievalTime(Instant.now());
-        event.finish();
-        final Event newEvent = eventRepository.save(event);
-        indexEntryService.saveEntry(newEvent.getRelatedTo());
+        indexEntry.setLastRetrievalTime(Instant.now());
+        retrievalEvent.setFinishedNow();
+        final Event updatedRetrievalEvent = eventRepository.save(retrievalEvent);
+        // save the updated index entry (we save updatedRetrievalEvent.getRelatedTo() instead of indexEntry,
+        // even though they are currently exactly the same, because this is more robust w.r.t. future changes)
+        indexEntryService.saveEntry(updatedRetrievalEvent.getRelatedTo());
     }
 
     @Async
     @RequiredEnabledIndexFeature
     public void triggerMetadataRetrieval(Event triggerEvent) {
-        log.info("Initiating metadata retrieval triggered by {}", triggerEvent.getUuid());
-        final Iterable<Event> events = metadataRetrievalService.prepareEvents(triggerEvent, indexEntryService);
-        for (Event event : events) {
-            log.info("Triggering metadata retrieval for {} as {}", event.getRelatedTo().getClientUrl(),
-                    event.getUuid());
+        log.info("Metadata retrieval triggered by event {}", triggerEvent.getUuid());
+        final Iterable<Event> retrievalEvents = metadataRetrievalService.prepareEvents(triggerEvent, indexEntryService);
+        for (Event retrievalEvent : retrievalEvents) {
+            // prepareEvents assigns the triggerEvent from IndexEntry to retrievalEvent, so the clientUrl must be the
+            // same, but we'll log the actual value just in case prepareEvents is ever changed
+            final String retrievalUrl = retrievalEvent.getRelatedTo().getClientUrl();
+            log.info("Triggering metadata retrieval for {} as {}", retrievalUrl, retrievalEvent.getUuid());
             try {
-                processMetadataRetrieval(event);
+                processMetadataRetrieval(retrievalEvent);
             }
             catch (Exception exception) {
-                log.error("Failed to retrieve metadata: {}", exception.getMessage());
+                log.error("Failed to retrieve metadata from {}: {}", retrievalUrl, exception.getMessage());
             }
         }
         log.info("Finished metadata retrieval triggered by {}", triggerEvent.getUuid());
@@ -241,22 +262,31 @@ public class EventService {
         executor.submit(this::resumeUnfinishedEvents);
     }
 
+    /**
+     * Creates and persists a new admin trigger {@code Event} for a single FDP represented by the specified
+     * {@code clientUrl}. Also creates and persists a new {@code IndexEntry} for the URL if that does no exist yet.
+     */
     @RequiredEnabledIndexFeature
-    public Event acceptAdminTrigger(HttpServletRequest request, PingDTO pingDTO) {
-        final String clientUrl = pingDTO.getClientUrl();
+    public Event createAdminTriggerEvent(String remoteAddr, String clientUrl) {
+        log.info("Creating admin trigger event for {}, requested by {}", clientUrl, remoteAddr);
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
+        final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, remoteAddr);
+        // get existing index entry or create a new one if necessary
         final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
         event.setRelatedTo(indexEntryResult.object());
-        event.finish();
+        event.setFinishedNow();
         return eventRepository.save(event);
     }
 
+    /**
+     * Creates and persists a new admin trigger {@code Event} that triggers metadata retrieval for all registered FDPs.
+     */
     @RequiredEnabledIndexFeature
-    public Event acceptAdminTriggerAll(HttpServletRequest request) {
+    public Event createAdminTriggerAllEvent(String remoteAddr) {
+        log.info("Creating admin trigger event for all FDPs, requested by {}", remoteAddr);
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final Event event = eventMapper.toAdminTriggerEvent(authentication, null, request.getRemoteAddr());
-        event.finish();
+        final Event event = eventMapper.toAdminTriggerEvent(authentication, null, remoteAddr);
+        event.setFinishedNow();
         return eventRepository.save(event);
     }
 }

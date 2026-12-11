@@ -53,13 +53,15 @@ public class IndexAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void triggerMetadataRetrieve(
-            @RequestBody @Valid PingDTO reqDto,
+            @RequestBody @Valid PingDTO pingDTO,
             HttpServletRequest request
     ) throws RdfRepositoryException {
-        log.info("Received ping trigger request from {}", request.getRemoteAddr());
-        final Event event = eventService.acceptAdminTrigger(request, reqDto);
+        final String clientUrl = pingDTO.getClientUrl();
+        final String remoteAddr = request.getRemoteAddr();
+        log.info("Received ping trigger request from {}", remoteAddr);
+        final Event event = eventService.createAdminTriggerEvent(remoteAddr, clientUrl);
         eventService.triggerMetadataRetrieval(event);
-        indexEntryService.harvest(reqDto.getClientUrl());
+        indexEntryService.harvest(clientUrl);
     }
 
     @Operation(hidden = true)
@@ -67,8 +69,9 @@ public class IndexAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void triggerMetadataRetrieveAll(HttpServletRequest request) {
-        log.info("Received ping trigger all request from {}", request.getRemoteAddr());
-        final Event event = eventService.acceptAdminTriggerAll(request);
+        final String remoteAddr = request.getRemoteAddr();
+        log.info("Received admin trigger-all request from {}", remoteAddr);
+        final Event event = eventService.createAdminTriggerAllEvent(remoteAddr);
         eventService.triggerMetadataRetrieval(event);
     }
 }
