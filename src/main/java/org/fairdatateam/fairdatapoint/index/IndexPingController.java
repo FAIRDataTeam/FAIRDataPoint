@@ -90,9 +90,10 @@ public class IndexPingController {
     ) throws RdfRepositoryException {
         final String clientUrl = pingDTO.getClientUrl();
         final String remoteAddr = request.getRemoteAddr();
-        log.info("Received ping from {} ({})", remoteAddr, clientUrl);
+        log.info("Received ping from {}", remoteAddr);
         eventService.checkRateLimit(remoteAddr);
         final Event event = eventService.createIncomingPingEvent(clientUrl, request);
+        log.info("Triggering metadata retrieval for {}", event.getRelatedTo().getClientUrl());
         eventService.triggerMetadataRetrieval(event);
         indexEntryService.harvest(clientUrl);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);

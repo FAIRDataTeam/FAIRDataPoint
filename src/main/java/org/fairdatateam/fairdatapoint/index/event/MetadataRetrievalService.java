@@ -125,11 +125,9 @@ public class MetadataRetrievalService {
         else if (triggerEvent.getType() == EventType.AdminTrigger) {
             if (triggerEvent.getAdminTrigger().getClientUrl() == null) {
                 // create retrieval events for *all* registered index entries
-                indexEntryService.getAllEntries().forEach(
-                        entry -> {
-                            events.add(new Event(VERSION, triggerEvent, entry, new MetadataRetrieval()));
-                        }
-                );
+                indexEntryService.getAllEntries().forEach(entry -> {
+                    events.add(new Event(VERSION, triggerEvent, entry, new MetadataRetrieval()));
+                });
             }
             else {
                 // create a single retrieval event for the index entry from the admin trigger event
@@ -145,7 +143,7 @@ public class MetadataRetrievalService {
      * {@code Exchange.response}. The {@code ExchangeState} is updated based on the request outcome.
      * Note that the HTTP request execution is synchronous, blocking until the HTTP response is obtained.
      */
-    public Exchange retrieveFDPMetadata(String clientUrl, Duration timeout) {
+    public Exchange retrieveFDPMetadata(String clientUrl) {
         final Exchange exchange = new Exchange(ExchangeDirection.OUTGOING);
         try {
             // validate URL (RestClient only allows HTTP(S) and RestClientSecurityConfig filters allowable IP addresses)
@@ -181,9 +179,7 @@ public class MetadataRetrievalService {
      * Parses a raw response body into a list of RDF statements, then extracts the required metadata from that list.
      * Returns a {@code RepositoryMetadata} (i.e. FDP metadata) object.
      */
-    public static Optional<RepositoryMetadata> parseFDPMetadata(
-            String metadata
-    ) throws IOException {
+    public static Optional<RepositoryMetadata> parseFDPMetadata(String metadata) throws IOException {
         final RDFParser parser = Rio.createParser(RDFFormat.TURTLE);
         final StatementCollector collector = new StatementCollector();
         parser.setRDFHandler(collector);

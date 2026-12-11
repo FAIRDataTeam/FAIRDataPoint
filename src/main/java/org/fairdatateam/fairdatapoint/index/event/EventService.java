@@ -51,7 +51,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,23 +61,23 @@ public class EventService {
 
     private static final int PAGE_SIZE = 10;
 
-    private final JsonMapper jsonMapper;
-
-    private final ThreadPoolTaskExecutor executor;
+    private final EventMapper eventMapper;
 
     private final EventRepository eventRepository;
 
-    private final IndexEntryService indexEntryService;
-
-    private final EventMapper eventMapper;
-
     private final IncomingPingUtils incomingPingUtils;
+
+    private final IndexEntryService indexEntryService;
 
     private final IndexSettingsService indexSettingsService;
 
+    private final JsonMapper jsonMapper;
+
     private final MetadataRetrievalService metadataRetrievalService;
 
-    public Iterable<Event> getEvents(IndexEntry indexEntry) {
+    private final ThreadPoolTaskExecutor executor;
+
+    private Iterable<Event> getEvents(IndexEntry indexEntry) {
         // TODO: make events pagination in the future
         return eventRepository.getAllByRelatedTo(indexEntry,
                 PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "created")));
@@ -86,21 +85,15 @@ public class EventService {
 
     @RequiredEnabledIndexFeature
     public Iterable<Event> getEvents(String indexEntryUuid) {
-        return indexEntryService
-                .getEntry(indexEntryUuid)
-                .map(this::getEvents).orElse(Collections.emptyList());
+        return indexEntryService.getEntry(indexEntryUuid).map(this::getEvents).orElse(List.of());
     }
 
-    /**
-     * Raises a <code>RateLimitException</code> if the rate limit is exceeded.
-     */
+    /** Raises a {@code RateLimitException} if the rate limit is exceeded. */
     public void checkRateLimit(String remoteAddr) {
         final IndexSettingsPing pingSettings = indexSettingsService.getOrDefaults().getPing();
         final Instant rateLimitSince = Instant.now().minus(pingSettings.getRateLimitDuration());
-        final List<Event> previousPings =
-                eventRepository.findAllByIncomingPingExchangeRemoteAddrAndCreatedAfter(
-                        remoteAddr, rateLimitSince
-                );
+        final List<Event> previousPings = eventRepository
+                .findAllByIncomingPingExchangeRemoteAddrAndCreatedAfter(remoteAddr, rateLimitSince);
         if (previousPings.size() > pingSettings.getRateLimitHits()) {
             log.warn("Rate limit for PING reached by {}", remoteAddr);
             throw new RateLimitException(String.format(
@@ -111,8 +104,9 @@ public class EventService {
     }
 
     /**
-     * Creates a new incoming ping {@code Event} for a matching index entry in the database. Creates the index entry if
-     * necessary. Aborts if the {@code clientUrl} from the ping body is denied, e.g. if it contains localhost.
+     * Creates a new incoming ping {@code Event} for a matching index entry in the database.
+     * Creates the index entry if necessary.
+     * Aborts if the {@code clientUrl} from the ping body is denied, e.g. if it contains "localhost".
      */
     @RequiredEnabledIndexFeature
     @SneakyThrows
@@ -121,7 +115,7 @@ public class EventService {
         //  corresponding Response. These are never used internally and are not exposed via the API (EventDTO only
         //  contains uuid, type, created, and finished). So, it looks like this is only intended for audit or diagnostic
         //  purposes, although that is not documented anywhere. These events can only be viewed by accessing mongodb
-        //  directly. For example fdp home has over 60k events with full request info just sitting there doing nothing.
+        //  directly.
 
         // abort if clientUrl matches denyList
         if (indexSettingsService.isPingDenied(clientUrl)) {
@@ -140,6 +134,7 @@ public class EventService {
             final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
             event.getIncomingPing().setNewEntry(indexEntryResult.created());
             // note these status codes are not used in the actual http response, so they may become inconsistent
+            // todo: this already *is* inconsistent because the actual response status is NO_CONTENT
             event.getIncomingPing().getExchange().getResponse().setCode(HttpStatus.CREATED.value());
             event.setRelatedTo(indexEntryResult.object());
             log.info("Accepted incoming ping as a new event");
@@ -177,8 +172,7 @@ public class EventService {
             retrievalEvent.setExecutedNow();
 
             log.info("Retrieving metadata for {}", clientUrl);
-            final Exchange exchange = metadataRetrievalService
-                    .retrieveFDPMetadata(clientUrl, retrievalSettings.getTimeout());
+            final Exchange exchange = metadataRetrievalService.retrieveFDPMetadata(clientUrl);
             retrieval.setExchange(exchange);
 
             log.info("Processing result of metadata retrieval");
@@ -227,7 +221,7 @@ public class EventService {
     @RequiredEnabledIndexFeature
     public void triggerMetadataRetrieval(Event triggerEvent) {
         log.info("Metadata retrieval triggered by event {}", triggerEvent.getUuid());
-        final Iterable<Event> retrievalEvents = MetadataRetrievalService.prepareEvents(triggerEvent, indexEntryService);
+        final Iterable<Event> retrievalEvents = metadataRetrievalService.prepareEvents(triggerEvent, indexEntryService);
         for (Event retrievalEvent : retrievalEvents) {
             // prepareEvents assigns the triggerEvent from IndexEntry to retrievalEvent, so the clientUrl must be the
             // same, but we'll log the actual value just in case prepareEvents is ever changed

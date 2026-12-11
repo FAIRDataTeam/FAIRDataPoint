@@ -27,6 +27,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryService;
 import org.fairdatateam.fairdatapoint.index.event.dto.PingDTO;
@@ -36,6 +37,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @Tag(name = "Index")
 @RestController
 @RequestMapping("/index/admin")
@@ -58,7 +60,9 @@ public class IndexAdminController {
             HttpServletRequest request
     ) throws RdfRepositoryException {
         final String clientUrl = pingDTO.getClientUrl();
-        final Event event = eventService.createAdminTriggerEvent(request.getRemoteAddr(), clientUrl);
+        final String remoteAddr = request.getRemoteAddr();
+        log.info("Received ping trigger request from {}", remoteAddr);
+        final Event event = eventService.createAdminTriggerEvent(remoteAddr, clientUrl);
         eventService.triggerMetadataRetrieval(event);
         indexEntryService.harvest(clientUrl);
     }
@@ -70,8 +74,10 @@ public class IndexAdminController {
     @PostMapping("/trigger-all")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void triggerAllMetadataRetrievals(HttpServletRequest request) {
-        final Event event = eventService.createAdminTriggerAllEvent(request.getRemoteAddr());
+    public void triggerMetadataRetrieveAll(HttpServletRequest request) {
+        final String remoteAddr = request.getRemoteAddr();
+        log.info("Received admin trigger-all request from {}", remoteAddr);
+        final Event event = eventService.createAdminTriggerAllEvent(remoteAddr);
         eventService.triggerMetadataRetrieval(event);
     }
 }

@@ -41,9 +41,7 @@ public class IncomingPingUtils {
 
     private final JsonMapper jsonMapper;
 
-    /**
-     * Returns a new <code>Event</code> for an incoming ping, including a copy of the request headers and body.
-     */
+    /** Returns a new {@code Event} for an incoming ping, including a copy of the request headers and body. */
     public Event prepareEvent(String clientUrl, HttpServletRequest request) {
         final IncomingPing incomingPing = new IncomingPing();
         final Exchange exchange = new Exchange(ExchangeDirection.INCOMING, request.getRemoteAddr());
@@ -60,9 +58,7 @@ public class IncomingPingUtils {
         return new Event(VERSION, incomingPing);
     }
 
-    /**
-     * Returns a {@code Map} of header names and values from an {@code HttpServletRequest}.
-     */
+    /** Returns a {@code Map} of header names and values from an {@code HttpServletRequest}. */
     private Map<String, List<String>> getHeaders(HttpServletRequest request) {
         final Map<String, List<String>> headers = new HashMap<>();
         for (String headerName : Collections.list(request.getHeaderNames())) {

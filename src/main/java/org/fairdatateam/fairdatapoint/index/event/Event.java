@@ -80,11 +80,11 @@ public class Event {
         this.incomingPing = incomingPing;
     }
 
-    public Event(Integer version, Event triggerEvent, IndexEntry relatedTo, MetadataRetrieval metadataRetrieval) {
+    public Event(Integer version, Event triggerEvent, IndexEntry indexEntry, MetadataRetrieval metadataRetrieval) {
         this.type = EventType.MetadataRetrieval;
         this.version = version;
         this.triggeredBy = triggerEvent;
-        this.relatedTo = relatedTo;
+        this.relatedTo = indexEntry;
         this.metadataRetrieval = metadataRetrieval;
     }
 
