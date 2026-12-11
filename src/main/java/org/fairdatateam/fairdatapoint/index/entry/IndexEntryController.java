@@ -85,7 +85,7 @@ public class IndexEntryController {
         if (detailDTO.isPresent()) {
             final String clientUrl = detailDTO.get().getClientUrl();
             if (detailDTO.get().getPermit().equals(IndexEntryPermit.ACCEPTED)) {
-                final Event event = eventService.acceptAdminTrigger(request, new PingDTO(clientUrl));
+                final Event event = eventService.createAdminTriggerEvent(request.getRemoteAddr(), clientUrl);
                 eventService.triggerMetadataRetrieval(event);
                 indexEntryService.harvest(clientUrl);
             }

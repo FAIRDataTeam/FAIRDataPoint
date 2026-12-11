@@ -31,7 +31,6 @@ import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryState;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
-import org.fairdatateam.fairdatapoint.index.event.dto.PingDTO;
 import org.fairdatateam.fairdatapoint.index.exception.PingDeniedException;
 import org.fairdatateam.fairdatapoint.index.exception.RateLimitException;
 import org.fairdatateam.fairdatapoint.index.http.Exchange;
@@ -252,11 +251,16 @@ public class EventService {
         executor.submit(this::resumeUnfinishedEvents);
     }
 
+    /**
+     * Creates and persists a new admin trigger {@code Event} for a single FDP represented by the specified
+     * {@code clientUrl}. Also creates and persists a new {@code IndexEntry} for the URL if that does no exist yet.
+     */
     @RequiredEnabledIndexFeature
-    public Event acceptAdminTrigger(HttpServletRequest request, PingDTO pingDTO) {
-        final String clientUrl = pingDTO.getClientUrl();
+    public Event createAdminTriggerEvent(String remoteAddr, String clientUrl) {
+        log.info("Creating admin trigger event for {}, requested by {}", clientUrl, remoteAddr);
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
+        final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, remoteAddr);
+        // get existing index entry or create a new one if necessary
         final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
         event.setRelatedTo(indexEntryResult.object());
         event.setFinishedNow();
