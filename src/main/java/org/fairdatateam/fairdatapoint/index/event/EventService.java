@@ -64,21 +64,21 @@ public class EventService {
 
     private static final int PAGE_SIZE = 10;
 
-    private final JsonMapper jsonMapper;
-
-    private final ThreadPoolTaskExecutor executor;
+    private final EventMapper eventMapper;
 
     private final EventRepository eventRepository;
 
-    private final IndexEntryService indexEntryService;
-
-    private final EventMapper eventMapper;
-
     private final IncomingPingUtils incomingPingUtils;
+
+    private final IndexEntryService indexEntryService;
 
     private final IndexSettingsService indexSettingsService;
 
+    private final JsonMapper jsonMapper;
+
     private final MetadataRetrievalService metadataRetrievalService;
+
+    private final ThreadPoolTaskExecutor executor;
 
     public Iterable<Event> getEvents(IndexEntry indexEntry) {
         // TODO: make events pagination in the future
