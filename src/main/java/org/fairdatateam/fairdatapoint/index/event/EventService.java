@@ -179,8 +179,8 @@ public class EventService {
             if (exchange.getState() == ExchangeState.Retrieved) {
                 try {
                     log.info("Parsing metadata for {}", clientUrl);
-                    final Optional<RepositoryMetadata> fdpMetadata = metadataRetrievalService
-                            .parseRepositoryMetadata(exchange.getResponse().getBody());
+                    final Optional<RepositoryMetadata> fdpMetadata = MetadataRetrievalService
+                            .parseFDPMetadata(exchange.getResponse().getBody());
                     if (fdpMetadata.isPresent()) {
                         retrieval.setMetadata(fdpMetadata.orElseThrow());
                         indexEntry.setCurrentMetadata(fdpMetadata.orElseThrow());

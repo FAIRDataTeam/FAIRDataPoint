@@ -176,9 +176,11 @@ public class MetadataRetrievalService {
         return exchange;
     }
 
-    public Optional<RepositoryMetadata> parseRepositoryMetadata(
-            String metadata
-    ) throws IOException {
+    /**
+     * Parses a raw response body into a list of RDF statements, then extracts the required metadata from that list.
+     * Returns a {@code RepositoryMetadata} (i.e. FDP metadata) object.
+     */
+    public static Optional<RepositoryMetadata> parseFDPMetadata(String metadata) throws IOException {
         final RDFParser parser = Rio.createParser(RDFFormat.TURTLE);
         final StatementCollector collector = new StatementCollector();
         parser.setRDFHandler(collector);
@@ -186,8 +188,7 @@ public class MetadataRetrievalService {
         parser.parse(new StringReader(metadata), String.valueOf(StandardCharsets.UTF_8));
         final ArrayList<Statement> statements = new ArrayList<>(collector.getStatements());
 
-        return findRepository(statements)
-                .map(repository -> extractRepositoryMetadata(statements, repository));
+        return findRepository(statements).map(repository -> extractRepositoryMetadata(statements, repository));
     }
 
     private static RepositoryMetadata extractRepositoryMetadata(
