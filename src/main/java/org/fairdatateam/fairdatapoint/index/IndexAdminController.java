@@ -69,8 +69,9 @@ public class IndexAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void triggerMetadataRetrieveAll(HttpServletRequest request) {
-        log.info("Received ping trigger all request from {}", request.getRemoteAddr());
-        final Event event = eventService.acceptAdminTriggerAll(request);
+        final String remoteAddr = request.getRemoteAddr();
+        log.info("Received admin trigger-all request from {}", remoteAddr);
+        final Event event = eventService.createAdminTriggerAllEvent(remoteAddr);
         eventService.triggerMetadataRetrieval(event);
     }
 }

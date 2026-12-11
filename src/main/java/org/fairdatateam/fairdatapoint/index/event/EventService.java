@@ -267,10 +267,14 @@ public class EventService {
         return eventRepository.save(event);
     }
 
+    /**
+     * Creates and persists a new admin trigger {@code Event} that triggers metadata retrieval for all registered FDPs.
+     */
     @RequiredEnabledIndexFeature
-    public Event acceptAdminTriggerAll(HttpServletRequest request) {
+    public Event createAdminTriggerAllEvent(String remoteAddr) {
+        log.info("Creating admin trigger event for all FDPs, requested by {}", remoteAddr);
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final Event event = eventMapper.toAdminTriggerEvent(authentication, null, request.getRemoteAddr());
+        final Event event = eventMapper.toAdminTriggerEvent(authentication, null, remoteAddr);
         event.setFinishedNow();
         return eventRepository.save(event);
     }
