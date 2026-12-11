@@ -88,9 +88,7 @@ public class EventService {
         return indexEntryService.getEntry(indexEntryUuid).map(this::getEvents).orElse(List.of());
     }
 
-    /**
-     * Raises a {@code RateLimitException} if the rate limit is exceeded.
-     */
+    /** Raises a {@code RateLimitException} if the rate limit is exceeded. */
     public void checkRateLimit(String remoteAddr) {
         final IndexSettingsPing pingSettings = indexSettingsService.getOrDefaults().getPing();
         final Instant rateLimitSince = Instant.now().minus(pingSettings.getRateLimitDuration());
