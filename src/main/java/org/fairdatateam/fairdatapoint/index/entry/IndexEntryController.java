@@ -41,6 +41,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,11 +51,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class IndexEntryController {
 
-    private final IndexEntryService service;
+    private final EventService eventService;
 
     private final HarvesterService harvesterService;
 
-    private final EventService eventService;
+    private final IndexEntryMapper indexEntryMapper;
 
     private final IndexEntryService indexEntryService;
 
@@ -64,25 +65,26 @@ public class IndexEntryController {
             @RequestParam(required = false, defaultValue = "") String state,
             @RequestParam(required = false, defaultValue = "accepted") String permit
     ) {
-        return service.getEntriesPageDTOs(pageable, state, permit);
+        return indexEntryService.getEntriesPageDTOs(pageable, state, permit);
     }
 
     @GetMapping(path = "/{uuid}", produces = MediaType.APPLICATION_JSON_VALUE)
     public Optional<IndexEntryDetailDTO> getEntry(@PathVariable final String uuid) {
-        return service.getEntryDetailDTO(uuid);
+        return getEntryDetailDTO(uuid);
     }
 
     @PutMapping(path = "/{uuid}", produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('ADMIN')")
     public Optional<IndexEntryDetailDTO> updateEntry(
             @PathVariable final String uuid,
-            @RequestBody IndexEntryUpdateDTO reqDto,
+            @RequestBody IndexEntryUpdateDTO updateDTO,
             HttpServletRequest request
     ) throws RdfRepositoryException {
-        final Optional<IndexEntryDetailDTO> resDto = service.updateEntry(uuid, reqDto);
-        if (resDto.isPresent()) {
-            final String clientUrl = resDto.get().getClientUrl();
-            if (resDto.get().getPermit().equals(IndexEntryPermit.ACCEPTED)) {
+        indexEntryService.updateEntry(uuid, updateDTO);
+        final Optional<IndexEntryDetailDTO> detailDTO = getEntryDetailDTO(uuid);
+        if (detailDTO.isPresent()) {
+            final String clientUrl = detailDTO.get().getClientUrl();
+            if (detailDTO.get().getPermit().equals(IndexEntryPermit.ACCEPTED)) {
                 final Event event = eventService.acceptAdminTrigger(request, new PingDTO(clientUrl));
                 eventService.triggerMetadataRetrieval(event);
                 indexEntryService.harvest(clientUrl);
@@ -91,31 +93,38 @@ public class IndexEntryController {
                 harvesterService.deleteHarvestedData(clientUrl);
             }
         }
-        return resDto;
+        return detailDTO;
     }
 
     @GetMapping(path = "/{uuid}/data", produces = "!application/json")
     public Model getEntryData(@PathVariable final String uuid) throws RdfRepositoryException {
-        return service.getEntryHarvestedData(uuid);
+        return indexEntryService.getEntryHarvestedData(uuid);
     }
 
     @DeleteMapping("/{uuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteEntry(@PathVariable final String uuid) throws RdfRepositoryException {
-        service.deleteEntry(uuid);
+        indexEntryService.deleteEntry(uuid);
     }
 
     @GetMapping(path = "/all", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<IndexEntryDTO> getEntriesAll(
             @RequestParam(required = false, defaultValue = "accepted") String permit
     ) {
-        return service.getAllEntriesAsDTOs(permit);
+        return indexEntryService.getAllEntriesAsDTOs(permit);
     }
 
     @GetMapping(path = "/info", produces = MediaType.APPLICATION_JSON_VALUE)
     public IndexEntryInfoDTO getEntriesInfo(
             @RequestParam(required = false, defaultValue = "accepted") String permit
     ) {
-        return service.getEntriesInfo(permit);
+        return indexEntryService.getEntriesInfo(permit);
+    }
+
+    private Optional<IndexEntryDetailDTO> getEntryDetailDTO(String uuid) {
+        final Instant validThreshold = indexEntryService.getValidThreshold();
+        return indexEntryService.getEntry(uuid).map(entry -> {
+            return indexEntryMapper.toDetailDTO(entry, eventService.getEvents(entry.getUuid()), validThreshold);
+        });
     }
 }

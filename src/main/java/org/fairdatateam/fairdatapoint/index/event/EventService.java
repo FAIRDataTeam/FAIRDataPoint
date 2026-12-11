@@ -27,7 +27,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
-import org.fairdatateam.fairdatapoint.index.entry.IndexEntryRepository;
+import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntry;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryState;
 import org.fairdatateam.fairdatapoint.index.RepositoryMetadata;
@@ -42,7 +42,6 @@ import org.fairdatateam.fairdatapoint.index.settings.IndexSettingsRetrieval;
 import org.fairdatateam.fairdatapoint.index.RequiredEnabledIndexFeature;
 import org.fairdatateam.fairdatapoint.index.entry.IndexEntryService;
 import org.fairdatateam.fairdatapoint.index.settings.IndexSettingsService;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -71,9 +70,6 @@ public class EventService {
 
     private final EventRepository eventRepository;
 
-    private final IndexEntryRepository indexEntryRepository;
-
-    @Lazy
     private final IndexEntryService indexEntryService;
 
     private final EventMapper eventMapper;
@@ -126,12 +122,11 @@ public class EventService {
         eventRepository.save(event);
         event.execute();
         try {
-            final IndexEntry indexEntry = indexEntryService.storeEntry(reqDto);
-            event.getIncomingPing()
-                    .setNewEntry(indexEntry.getRegistrationTime().equals(indexEntry.getModificationTime()));
+            final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
+            event.getIncomingPing().setNewEntry(indexEntryResult.created());
             event.getIncomingPing().getExchange().getResponse()
                     .setCode(HttpStatus.CREATED.value());
-            event.setRelatedTo(indexEntry);
+            event.setRelatedTo(indexEntryResult.object());
             log.info("Accepted incoming ping as a new event");
         }
         catch (Exception exception) {
@@ -155,7 +150,7 @@ public class EventService {
         final MetadataRetrieval retrieval = event.getMetadataRetrieval();
         final String clientUrl = event.getRelatedTo().getClientUrl();
         if (metadataRetrievalService.shouldRetrieve(event, retrievalSettings.getRateLimitWait())) {
-            indexEntryRepository.save(event.getRelatedTo());
+            indexEntryService.saveEntry(event.getRelatedTo());
             eventRepository.save(event);
             event.execute();
 
@@ -174,7 +169,7 @@ public class EventService {
                         event.getRelatedTo().setCurrentMetadata(metadata.get());
                         event.getRelatedTo().setState(IndexEntryState.Valid);
                         log.info("Storing metadata for {}", clientUrl);
-                        indexEntryRepository.save(event.getRelatedTo());
+                        indexEntryService.saveEntry(event.getRelatedTo());
                     }
                     else {
                         log.info("Repository not found in metadata for {}", clientUrl);
@@ -200,7 +195,7 @@ public class EventService {
         event.getRelatedTo().setLastRetrievalTime(Instant.now());
         event.finish();
         final Event newEvent = eventRepository.save(event);
-        indexEntryRepository.save(newEvent.getRelatedTo());
+        indexEntryService.saveEntry(newEvent.getRelatedTo());
     }
 
     @Async
@@ -248,11 +243,11 @@ public class EventService {
 
     @RequiredEnabledIndexFeature
     public Event acceptAdminTrigger(HttpServletRequest request, PingDTO pingDTO) {
+        final String clientUrl = pingDTO.getClientUrl();
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        final Event event =
-                eventMapper.toAdminTriggerEvent(authentication, pingDTO.getClientUrl(), request.getRemoteAddr());
-        final IndexEntry entry = indexEntryService.storeEntry(pingDTO);
-        event.setRelatedTo(entry);
+        final Event event = eventMapper.toAdminTriggerEvent(authentication, clientUrl, request.getRemoteAddr());
+        final OrCreateResult<IndexEntry> indexEntryResult = indexEntryService.updateOrCreateEntry(clientUrl);
+        event.setRelatedTo(indexEntryResult.object());
         event.finish();
         return eventRepository.save(event);
     }

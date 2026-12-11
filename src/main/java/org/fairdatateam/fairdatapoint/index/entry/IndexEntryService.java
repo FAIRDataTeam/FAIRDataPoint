@@ -22,17 +22,14 @@
  */
 package org.fairdatateam.fairdatapoint.index.entry;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.fairdatateam.fairdatapoint.common.util.OrCreateResult;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
-import org.fairdatateam.fairdatapoint.index.settings.IndexSettings;
 import org.fairdatateam.fairdatapoint.index.entry.dto.*;
-import org.fairdatateam.fairdatapoint.index.event.dto.PingDTO;
 import org.fairdatateam.fairdatapoint.index.RequiredEnabledIndexFeature;
-import org.fairdatateam.fairdatapoint.index.event.EventService;
 import org.fairdatateam.fairdatapoint.index.settings.IndexSettingsService;
 import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.eclipse.rdf4j.model.Model;
@@ -65,8 +62,6 @@ public class IndexEntryService {
     private final IndexEntryRepository repository;
 
     private final IndexSettingsService indexSettingsService;
-
-    private final EventService eventService;
 
     private final IndexEntryMapper mapper;
 
@@ -164,17 +159,6 @@ public class IndexEntryService {
     }
 
     @RequiredEnabledIndexFeature
-    public Optional<IndexEntryDetailDTO> getEntryDetailDTO(String uuid) {
-        final Instant validThreshold = getValidThreshold();
-        return getEntry(uuid)
-                .map(entry -> {
-                    return mapper.toDetailDTO(
-                            entry, eventService.getEvents(entry.getUuid()), validThreshold
-                    );
-                });
-    }
-
-    @RequiredEnabledIndexFeature
     public IndexEntryInfoDTO getEntriesInfo(String permitQuery) {
         final List<IndexEntryPermit> permit = getPermits(permitQuery);
         final Instant validThreshold = getValidThreshold();
@@ -210,34 +194,45 @@ public class IndexEntryService {
         return new IndexEntryInfoDTO(entriesCount);
     }
 
+    /**
+     * Returns an {@code OrCreateResult} containing an {@code IndexEntry} object for the specified {@code clientUrl}.
+     * If a matching entry exists, its {@code modificationTime} is updated before it is returned.
+     * If no matching entry is found, one is created and saved to the database first.
+     */
+    // todo: The modification time update for existing entries makes no sense: Convert to get-or-create in separate PR.
+    // todo: This implicitly assumes unique entry for clientUrl, but uniqueness is not enforced in the database.
+    //  As a result this method may cause concurrency problems (#1091). Better create a unique index in mongodb,
+    //  then try create and handle DuplicateKeyException with get.
     @RequiredEnabledIndexFeature
-    public IndexEntry storeEntry(@Valid PingDTO pingDTO) {
-        final String clientUrl = pingDTO.getClientUrl();
-        final Optional<IndexEntry> entity = repository.findByClientUrl(clientUrl);
+    public OrCreateResult<IndexEntry> updateOrCreateEntry(String clientUrl) {
+        final IndexEntry indexEntry;
+        final Optional<IndexEntry> existingIndexEntry = repository.findByClientUrl(clientUrl);
         final Instant now = Instant.now();
-        final IndexSettings settings = indexSettingsService.getOrDefaults();
-
-        final IndexEntry entry;
-        if (entity.isPresent()) {
-            log.info("Updating timestamp of existing entry {}", clientUrl);
-            entry = entity.orElseThrow();
+        if (existingIndexEntry.isPresent()) {
+            log.info("Updating timestamp of existing IndexEntry for {}", clientUrl);
+            indexEntry = existingIndexEntry.orElseThrow();
+            indexEntry.setModificationTime(now);
         }
         else {
-            log.info("Storing new entry {}", clientUrl);
-            entry = new IndexEntry();
-            entry.setUuid(UUID.randomUUID().toString());
-            entry.setClientUrl(clientUrl);
-            entry.setRegistrationTime(now);
-            if (settings.getAutoPermit()) {
-                entry.setPermit(IndexEntryPermit.ACCEPTED);
-            }
-            else {
-                entry.setPermit(IndexEntryPermit.PENDING);
-            }
+            log.info("Creating new IndexEntry for {}", clientUrl);
+            final boolean autoPermit = indexSettingsService.getOrDefaults().getAutoPermit();
+            indexEntry = IndexEntry.builder()
+                    .uuid(UUID.randomUUID().toString())
+                    .clientUrl(clientUrl)
+                    .registrationTime(now)
+                    .modificationTime(now)
+                    .build();
+            indexEntry.setPermit(autoPermit ? IndexEntryPermit.ACCEPTED : IndexEntryPermit.PENDING);
         }
+        return new OrCreateResult<>(repository.save(indexEntry), existingIndexEntry.isEmpty());
+    }
 
-        entry.setModificationTime(now);
-        return repository.save(entry);
+    /**
+     * Saves an {@code IndexEntry} to the database.
+     */
+    @RequiredEnabledIndexFeature
+    public void saveEntry(IndexEntry indexEntry) {
+        repository.save(indexEntry);
     }
 
     @RequiredEnabledIndexFeature
@@ -260,9 +255,8 @@ public class IndexEntryService {
         harvesterService.harvest(clientUrl);
     }
 
-    private Instant getValidThreshold() {
-        return Instant.now()
-                .minus(indexSettingsService.getOrDefaults().getPing().getValidDuration());
+    Instant getValidThreshold() {
+        return Instant.now().minus(indexSettingsService.getOrDefaults().getPing().getValidDuration());
     }
 
     @RequiredEnabledIndexFeature
@@ -275,13 +269,15 @@ public class IndexEntryService {
         return model;
     }
 
-    public Optional<IndexEntryDetailDTO> updateEntry(String uuid, IndexEntryUpdateDTO reqDto) {
+    /**
+     * Updates the {@code IndexEntry.permit} value if the entry exists and the value has changed.
+     */
+    public void updateEntry(String uuid, IndexEntryUpdateDTO permitDTO) {
         final Optional<IndexEntry> entry = getEntry(uuid);
-        if (entry.isPresent() && !reqDto.getPermit().equals(entry.get().getPermit())) {
-            entry.get().setPermit(reqDto.getPermit());
+        if (entry.isPresent() && !permitDTO.getPermit().equals(entry.get().getPermit())) {
+            entry.get().setPermit(permitDTO.getPermit());
             repository.save(entry.get());
         }
-        return getEntryDetailDTO(uuid);
     }
 
     public Optional<IndexEntry> getEntryByClientUrl(String clientUrl) {
