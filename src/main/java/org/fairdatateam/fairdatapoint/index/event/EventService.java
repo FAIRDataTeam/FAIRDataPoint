@@ -79,7 +79,7 @@ public class EventService {
 
     private final ThreadPoolTaskExecutor executor;
 
-    public Iterable<Event> getEvents(IndexEntry indexEntry) {
+    private Iterable<Event> getEvents(IndexEntry indexEntry) {
         // TODO: make events pagination in the future
         return eventRepository.getAllByRelatedTo(indexEntry,
                 PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "created")));
