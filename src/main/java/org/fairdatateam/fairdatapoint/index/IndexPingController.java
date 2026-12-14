@@ -90,7 +90,7 @@ public class IndexPingController {
         final String clientUrl = pingDTO.getClientUrl();
         final String remoteAddr = request.getRemoteAddr();
         log.info("Received ping from {}", remoteAddr);
-        eventService.checkRateLimit(remoteAddr);
+        eventService.checkPingRateLimit(remoteAddr);
         final Event event = eventService.createIncomingPingEvent(clientUrl, request);
         log.info("Triggering metadata retrieval for {}", event.getRelatedTo().getClientUrl());
         // metadata retrieval and harvesting are asynchronous so they run concurrently
