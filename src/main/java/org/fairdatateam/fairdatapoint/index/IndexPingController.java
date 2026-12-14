@@ -93,6 +93,8 @@ public class IndexPingController {
         eventService.checkRateLimit(remoteAddr);
         final Event event = eventService.createIncomingPingEvent(clientUrl, request);
         log.info("Triggering metadata retrieval for {}", event.getRelatedTo().getClientUrl());
+        // metadata retrieval and harvesting are asynchronous so they run concurrently
+        // (note that the actual HTTP requests do block the individual threads)
         eventService.triggerMetadataRetrieval(event);
         indexEntryService.harvest(clientUrl);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
