@@ -36,6 +36,9 @@ import org.eclipse.rdf4j.repository.sparql.SPARQLRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.hibernate.validator.constraints.URL;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.InetAddressFilter;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.MultiValueMap;
@@ -44,7 +47,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.util.*;
 
 /**
@@ -89,20 +94,32 @@ public class SparqlProxyController {
     private String sparqlEndpointUrl;
 
     /**
-     * Constructor
+     * Constructor (autowired)
      */
     public SparqlProxyController(
-            Repository repository, SparqlProxyCleaningService cleaningService, RestClient.Builder restClientBuilder
-    ) {
+            ClientHttpRequestFactoryBuilder<?> requestFactoryBuilder,
+            HttpClientSettings httpClientSettings,
+            Repository repository,
+            RestClient.Builder restClientBuilder,
+            SparqlProxyCleaningService cleaningService
+    ) throws UnknownHostException {
         this.cleaningService = cleaningService;
-        this.restClient = restClientBuilder.build();
-        // todo: simplify as part of #824
+        // todo: simplify as part of #824 (or at least put this in a separate method somewhere)
         if (repository instanceof SPARQLRepository sparqlRepository) {
             this.sparqlEndpointUrl = sparqlRepository.toString();
         }
         else if (repository instanceof HTTPRepository httpRepository) {
             this.sparqlEndpointUrl = httpRepository.getRepositoryURL();
         }
+        assert this.sparqlEndpointUrl != null;
+        // build a RestClient with an IP filter exception for the SPARQL endpoint IP, which is typically private
+        // https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering
+        final String sparqlEndpointHost = URI.create(this.sparqlEndpointUrl).getHost();
+        final List<InetAddress> sparqlEndpointIPs = List.of(InetAddress.getAllByName(sparqlEndpointHost));
+        final InetAddressFilter filter = httpClientSettings.inetAddressFilter();
+        final HttpClientSettings sparqlClientSettings = filter == null ? httpClientSettings
+                : httpClientSettings.withInetAddressFilter(filter.or(sparqlEndpointIPs::contains));
+        this.restClient = restClientBuilder.requestFactory(requestFactoryBuilder.build(sparqlClientSettings)).build();
     }
 
     /**
