@@ -30,9 +30,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.autoconfigure.imperative.ImperativeHttpClientAutoConfiguration;
 import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -41,14 +43,19 @@ import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 // LLM generated
-@SpringJUnitConfig(RestClientSecurityConfig.class)
-@Import(SparqlProxyCleaningService.class)
-@ImportAutoConfiguration({HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class})
+@SpringJUnitConfig(classes = {RestClientSecurityConfig.class, SparqlProxyCleaningService.class})
+@ImportAutoConfiguration({
+        HttpClientAutoConfiguration.class,
+        ImperativeHttpClientAutoConfiguration.class,
+        RestClientAutoConfiguration.class
+})
 class SparqlProxyControllerSecurityTest {
 
     private static final String LOOPBACK_IP = "127.0.0.1";
@@ -57,12 +64,26 @@ class SparqlProxyControllerSecurityTest {
 
     private HttpServer mockSparqlServer;
 
+    private final ClientHttpRequestFactoryBuilder<?> requestFactoryBuilder;
+
+    private final HttpClientSettings httpClientSettings;
+
     private final RestClient.Builder restClientBuilder;
+
+    private final SparqlProxyCleaningService cleaningService;
 
     @Autowired
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-    SparqlProxyControllerSecurityTest(RestClient.Builder restClientBuilder) {
+    SparqlProxyControllerSecurityTest(
+            ClientHttpRequestFactoryBuilder<?> requestFactoryBuilder,
+            HttpClientSettings httpClientSettings,
+            RestClient.Builder restClientBuilder,
+            SparqlProxyCleaningService cleaningService
+    ) {
+        this.requestFactoryBuilder = requestFactoryBuilder;
+        this.httpClientSettings = httpClientSettings;
         this.restClientBuilder = restClientBuilder;
+        this.cleaningService = cleaningService;
     }
 
     @BeforeEach
@@ -85,14 +106,17 @@ class SparqlProxyControllerSecurityTest {
 
     /** Regression test for #1097 where an overzealous InetAddressFilter rejected requests to the SPARQL backend */
     @Test
-    void proxySparqlEndpointGetSucceedsForLoopbackBackend() {
+    void proxySparqlEndpointGetSucceedsForLoopbackBackend() throws UnknownHostException {
         try {
+            // create a SparqlProxyController instance with a mock RDF4J repository
             final String sparqlEndpointUrl = "http://%s:%s".formatted(LOOPBACK_IP, mockSparqlServer.getAddress().getPort());
-            // create a SparqlProxyController instance
+            final HTTPRepository mockRepository = new HTTPRepository(sparqlEndpointUrl, "repository");
             final SparqlProxyController controller = new SparqlProxyController(
-                    new HTTPRepository(sparqlEndpointUrl, "repository"),
-                    new SparqlProxyCleaningService(),
-                    restClientBuilder
+                    requestFactoryBuilder,
+                    httpClientSettings,
+                    mockRepository,
+                    restClientBuilder,
+                    cleaningService
             );
             // check if the controller can access the mock SPARQL server
             final var response = controller.proxySparqlEndpointGet(
@@ -100,7 +124,7 @@ class SparqlProxyControllerSecurityTest {
             );
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
-            assertEquals(MOCK_RESPONSE_BODY, response.getBody());
+            assertArrayEquals(MOCK_RESPONSE_BODY, response.getBody());
         }
         finally {
             mockSparqlServer.stop(0);
