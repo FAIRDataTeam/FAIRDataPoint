@@ -111,10 +111,15 @@ public class SparqlProxyController {
         else if (repository instanceof HTTPRepository httpRepository) {
             this.sparqlEndpointUrl = httpRepository.getRepositoryURL();
         }
-        assert this.sparqlEndpointUrl != null;
+        if (this.sparqlEndpointUrl == null) {
+            throw new IllegalArgumentException("sparqlEndpointUrl cannot be null");
+        }
         // build a RestClient with an IP filter exception for the SPARQL endpoint IP, which is typically private
         // https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering
         final String sparqlEndpointHost = URI.create(this.sparqlEndpointUrl).getHost();
+        if (sparqlEndpointHost == null) {
+            throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
+        }
         final List<InetAddress> sparqlEndpointIPs = List.of(InetAddress.getAllByName(sparqlEndpointHost));
         final InetAddressFilter filter = httpClientSettings.inetAddressFilter();
         final HttpClientSettings sparqlClientSettings = filter == null ? httpClientSettings
