@@ -112,19 +112,22 @@ public class SparqlProxyController {
             this.sparqlEndpointUrl = httpRepository.getRepositoryURL();
         }
         if (this.sparqlEndpointUrl == null) {
-            throw new IllegalArgumentException("sparqlEndpointUrl cannot be null");
+            // assume the RDF4J repository uses an in-memory or native store
+            this.restClient = restClientBuilder.build();
         }
-        // build a RestClient with an IP filter exception for the SPARQL endpoint IP, which is typically private
-        // https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering
-        final String sparqlEndpointHost = URI.create(this.sparqlEndpointUrl).getHost();
-        if (sparqlEndpointHost == null) {
-            throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
+        else {
+            // build a RestClient with an IP filter exception for the SPARQL endpoint IP, which is typically private
+            // https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering
+            final String sparqlEndpointHost = URI.create(this.sparqlEndpointUrl).getHost();
+            if (sparqlEndpointHost == null) {
+                throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
+            }
+            final List<InetAddress> sparqlEndpointIPs = List.of(InetAddress.getAllByName(sparqlEndpointHost));
+            final InetAddressFilter filter = httpClientSettings.inetAddressFilter();
+            final HttpClientSettings newClientSettings = filter == null ? httpClientSettings
+                    : httpClientSettings.withInetAddressFilter(filter.or(sparqlEndpointIPs::contains));
+            this.restClient = restClientBuilder.requestFactory(requestFactoryBuilder.build(newClientSettings)).build();
         }
-        final List<InetAddress> sparqlEndpointIPs = List.of(InetAddress.getAllByName(sparqlEndpointHost));
-        final InetAddressFilter filter = httpClientSettings.inetAddressFilter();
-        final HttpClientSettings sparqlClientSettings = filter == null ? httpClientSettings
-                : httpClientSettings.withInetAddressFilter(filter.or(sparqlEndpointIPs::contains));
-        this.restClient = restClientBuilder.requestFactory(requestFactoryBuilder.build(sparqlClientSettings)).build();
     }
 
     /**
