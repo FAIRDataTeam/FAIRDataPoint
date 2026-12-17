@@ -22,8 +22,6 @@
  */
 package org.fairdatateam.fairdatapoint.security;
 
-import org.fairdatateam.fairdatapoint.Profiles;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,16 +29,12 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.http.client.FilteredHostException;
 import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
-import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// use a non-testing profile to make sure the RestClientSecurityConfig is loaded
-@ActiveProfiles(Profiles.PRODUCTION)
 @SpringJUnitConfig(RestClientSecurityConfig.class)
 @ImportAutoConfiguration({HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class})
 public class RestClientSecurityConfigTest {

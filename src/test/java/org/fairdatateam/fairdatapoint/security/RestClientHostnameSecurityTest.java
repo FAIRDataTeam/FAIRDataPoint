@@ -22,7 +22,6 @@
  */
 package org.fairdatateam.fairdatapoint.security;
 
-import org.fairdatateam.fairdatapoint.Profiles;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +29,6 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.http.client.FilteredHostException;
 import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.web.client.RestClient;
 
@@ -45,7 +43,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * Runs in a separate Surefire fork configured in {@code pom.xml} so that
  * {@code jdk.net.hosts.file} is set at JVM startup without affecting other tests.
  */
-@ActiveProfiles(Profiles.PRODUCTION)
 @SpringJUnitConfig(RestClientSecurityConfig.class)
 @ImportAutoConfiguration({HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class})
 class RestClientHostnameSecurityTest {
