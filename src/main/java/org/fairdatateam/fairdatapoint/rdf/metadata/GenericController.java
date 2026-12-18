@@ -127,7 +127,7 @@ public class GenericController {
         // 5. Get parents (stop at the first parent the user is not allowed to see)
         while (true) {
             final IRI parentUri = getParent(entity, entityUri);
-            if (parentUri == null || !metadataService.userCanAccessResource(parentUri)) {
+            if (parentUri == null) {
                 break;
             }
             final Model parent = metadataService.read(parentUri);
