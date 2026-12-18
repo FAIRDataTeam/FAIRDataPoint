@@ -122,10 +122,18 @@ public class SparqlProxyController {
             if (sparqlEndpointHost == null) {
                 throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
             }
-            final List<InetAddress> sparqlEndpointIPs = List.of(InetAddress.getAllByName(sparqlEndpointHost));
-            final InetAddressFilter filter = httpClientSettings.inetAddressFilter();
-            final HttpClientSettings newClientSettings = filter == null ? httpClientSettings
-                    : httpClientSettings.withInetAddressFilter(filter.or(sparqlEndpointIPs::contains));
+            final InetAddressFilter defaultFilter = httpClientSettings.inetAddressFilter();
+            // this filter evaluates the sparqlEndpointHost address at request time
+            final InetAddressFilter allowSparqlFilter = address -> {
+                try {
+                    return List.of(InetAddress.getAllByName(sparqlEndpointHost)).contains(address);
+                }
+                catch (UnknownHostException e) {
+                    return false;
+                }
+            };
+            final HttpClientSettings newClientSettings = defaultFilter == null ? httpClientSettings
+                    : httpClientSettings.withInetAddressFilter(defaultFilter.or(allowSparqlFilter));
             this.restClient = restClientBuilder.requestFactory(requestFactoryBuilder.build(newClientSettings)).build();
         }
     }
