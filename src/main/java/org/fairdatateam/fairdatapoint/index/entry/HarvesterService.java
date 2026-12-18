@@ -147,6 +147,7 @@ public class HarvesterService {
     private Model makeRequest(String uri) {
         log.info("Making request to '{}'", uri);
         try {
+            // execute request (blocking the async worker thread)
             final ResponseEntity<String> response = restClient.method(HttpMethod.GET)
                     .uri(uri)
                     .headers(httpHeaders -> httpHeaders.setAccept(List.of(TURTLE)))

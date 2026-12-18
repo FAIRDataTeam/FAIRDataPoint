@@ -63,6 +63,7 @@ public class IndexAdminController {
         final String remoteAddr = request.getRemoteAddr();
         log.info("Received ping trigger request from {}", remoteAddr);
         final Event event = eventService.createAdminTriggerEvent(remoteAddr, clientUrl);
+        // metadata retrieval and harvesting are asynchronous/concurrent
         eventService.triggerMetadataRetrieval(event);
         indexEntryService.harvest(clientUrl);
     }

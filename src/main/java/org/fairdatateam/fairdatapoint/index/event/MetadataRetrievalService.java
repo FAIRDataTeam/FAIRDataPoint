@@ -148,7 +148,7 @@ public class MetadataRetrievalService {
         try {
             // validate URL (RestClient only allows HTTP(S) and RestClientSecurityConfig filters allowable IP addresses)
             final URI clientURI = new URI(clientUrl);
-            // execute request (blocking)
+            // execute request (blocking the async worker thread)
             restClient.method(HttpMethod.GET)
                     .uri(clientURI)
                     .headers(httpHeaders -> httpHeaders.setAccept(List.of(TURTLE)))
