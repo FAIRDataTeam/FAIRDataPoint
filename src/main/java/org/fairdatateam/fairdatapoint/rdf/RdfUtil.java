@@ -44,7 +44,7 @@ public class RdfUtil {
 
     public static Resource getSubjectBy(Model model, IRI predicate, Resource object) {
         final List<Resource> subjects = getSubjectsBy(model, predicate, object);
-        return subjects.size() > 0 ? subjects.get(0) : null;
+        return !subjects.isEmpty() ? subjects.getFirst() : null;
     }
 
     // ****************************************************
@@ -64,7 +64,7 @@ public class RdfUtil {
 
     public static Value getObjectBy(Model model, Resource subject, IRI predicate) {
         final List<Value> objects = getObjectsBy(model, subject, predicate);
-        return objects.size() > 0 ? objects.get(0) : null;
+        return !objects.isEmpty() ? objects.getFirst() : null;
     }
 
     public static String getStringObjectBy(Model model, Resource subject, IRI predicate) {
@@ -73,7 +73,7 @@ public class RdfUtil {
     }
 
     public static boolean containsObject(Model model, String subject, String predicate) {
-        return getObjectsBy(model, subject, predicate).size() > 0;
+        return !getObjectsBy(model, subject, predicate).isEmpty();
     }
 
     // ****************************************************
