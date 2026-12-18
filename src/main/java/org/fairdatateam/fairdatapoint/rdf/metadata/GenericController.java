@@ -249,7 +249,7 @@ public class GenericController {
         final RDFFormat rdfContentType = getRdfContentType(contentType);
         final Model reqDto = read(reqBody, uri.stringValue(), rdfContentType);
         for (ContainerDefinition container : rd.getChildren()) {
-            final Value childUri = getObjectBy(reqDto, null, i(container.getRelationUri()));
+            final Value childUri = getFirstObjectBy(reqDto, null, i(container.getRelationUri()));
             if (childUri != null) {
                 reqDto.remove(i(childUri.stringValue()), null, null);
             }

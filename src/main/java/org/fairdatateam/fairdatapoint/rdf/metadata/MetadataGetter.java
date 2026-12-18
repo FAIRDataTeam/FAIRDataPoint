@@ -59,7 +59,7 @@ public class MetadataGetter {
     }
 
     public static IRI getParent(Model metadata, IRI subjectIri) {
-        return i(getObjectBy(metadata, subjectIri, DCTERMS.IS_PART_OF));
+        return i(getFirstObjectBy(metadata, subjectIri, DCTERMS.IS_PART_OF));
     }
 
     public static List<IRI> getChildren(Model metadata, IRI child) {
@@ -70,30 +70,30 @@ public class MetadataGetter {
     }
 
     public static IRI getSpecification(Model metadata) {
-        return i(getObjectBy(metadata, null, DCTERMS.CONFORMS_TO));
+        return i(getFirstObjectBy(metadata, null, DCTERMS.CONFORMS_TO));
     }
 
     // ---------------------------------------------------------------------
     //  Resource
     // ---------------------------------------------------------------------
     public static Literal getTitle(Model metadata) {
-        return l(getObjectBy(metadata, null, DCTERMS.TITLE));
+        return l(getFirstObjectBy(metadata, null, DCTERMS.TITLE));
     }
 
     public static Literal getLabel(Model metadata) {
-        return l(getObjectBy(metadata, null, RDFS.LABEL));
+        return l(getFirstObjectBy(metadata, null, RDFS.LABEL));
     }
 
     public static Literal getDescription(Model metadata) {
-        return l(getObjectBy(metadata, null, DCTERMS.DESCRIPTION));
+        return l(getFirstObjectBy(metadata, null, DCTERMS.DESCRIPTION));
     }
 
     public static IRI getLanguage(Model metadata) {
-        return i(getObjectBy(metadata, null, DCTERMS.LANGUAGE));
+        return i(getFirstObjectBy(metadata, null, DCTERMS.LANGUAGE));
     }
 
     public static IRI getLicense(Model metadata) {
-        return i(getObjectBy(metadata, null, DCTERMS.LICENSE));
+        return i(getFirstObjectBy(metadata, null, DCTERMS.LICENSE));
     }
 
     public static OffsetDateTime getIssued(Model metadata) {
@@ -149,12 +149,12 @@ public class MetadataGetter {
     }
 
     public static Identifier getIdentifier(Model metadata, IRI pred) {
-        final IRI idUri = i(getObjectBy(metadata, null, pred));
+        final IRI idUri = i(getFirstObjectBy(metadata, null, pred));
         if (idUri == null) {
             return null;
         }
-        final IRI rdfType = i(getObjectBy(metadata, idUri, RDF.TYPE));
-        final Literal id = l(getObjectBy(metadata, idUri, DCTERMS.IDENTIFIER));
+        final IRI rdfType = i(getFirstObjectBy(metadata, idUri, RDF.TYPE));
+        final Literal id = l(getFirstObjectBy(metadata, idUri, DCTERMS.IDENTIFIER));
         return new Identifier(idUri, rdfType, id);
     }
 
