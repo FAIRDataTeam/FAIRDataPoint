@@ -101,7 +101,9 @@ public class GenericMetaController {
             entry.setResourceDefinitionUuid(definition.getUuid());
             entry.setTitle(getTitle(entity).stringValue());
             final IRI parentUri = getParent(entity, entityUri);
-            Optional.ofNullable(parentUri).map(IRI::toString).ifPresent(entry::setParent);
+            if (parentUri != null) {
+                entry.setParent(parentUri.toString());
+            }
             pathMap.put(entityUri.toString(), entry);
             if (parentUri == null) {
                 break;
