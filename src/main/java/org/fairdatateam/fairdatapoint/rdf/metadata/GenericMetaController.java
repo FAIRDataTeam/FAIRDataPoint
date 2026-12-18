@@ -104,7 +104,7 @@ public class GenericMetaController {
                 entry.setParent(parentUri.toString());
             }
             pathMap.put(entityUri.toString(), entry);
-            if (parentUri == null || !metadataService.userCanAccessResource(parentUri)) {
+            if (parentUri == null) {
                 break;
             }
             entity = metadataService.read(parentUri);
