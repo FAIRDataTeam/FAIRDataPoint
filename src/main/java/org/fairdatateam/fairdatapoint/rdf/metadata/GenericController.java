@@ -126,10 +126,10 @@ public class GenericController {
         // 4. Enhance
         metadataEnhancer.enhanceWithResourceDefinition(entityUri, rd, resultRdf);
 
-        // 5. Get parent
+        // 5. Get parents (stop at the first parent the user is not allowed to see)
         while (true) {
             final IRI parentUri = i(getStringObjectBy(entity, entityUri, DCTERMS.IS_PART_OF));
-            if (parentUri == null) {
+            if (parentUri == null || !userCanAccessResource(parentUri)) {
                 break;
             }
             final Model parent = metadataService.read(parentUri);
