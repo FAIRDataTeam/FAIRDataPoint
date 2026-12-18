@@ -40,7 +40,6 @@ import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.impl.LinkedHashModel;
-import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
@@ -57,6 +56,7 @@ import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 import static org.fairdatateam.fairdatapoint.rdf.RdfIOUtil.changeBaseUri;
 import static org.fairdatateam.fairdatapoint.rdf.RdfIOUtil.read;
 import static org.fairdatateam.fairdatapoint.rdf.RdfUtil.*;
+import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getParent;
 
 /**
  * This is the main controller that handles RDF metadata resources
@@ -128,7 +128,7 @@ public class GenericController {
 
         // 5. Get parents (stop at the first parent the user is not allowed to see)
         while (true) {
-            final IRI parentUri = i(getStringObjectBy(entity, entityUri, DCTERMS.IS_PART_OF));
+            final IRI parentUri = getParent(entity, entityUri);
             if (parentUri == null || !userCanAccessResource(parentUri)) {
                 break;
             }
@@ -249,7 +249,7 @@ public class GenericController {
         final RDFFormat rdfContentType = getRdfContentType(contentType);
         final Model reqDto = read(reqBody, uri.stringValue(), rdfContentType);
         for (ContainerDefinition container : rd.getChildren()) {
-            final Value childUri = getObjectBy(reqDto, null, i(container.getRelationUri()));
+            final Value childUri = getFirstObjectBy(reqDto, null, i(container.getRelationUri()));
             if (childUri != null) {
                 reqDto.remove(i(childUri.stringValue()), null, null);
             }

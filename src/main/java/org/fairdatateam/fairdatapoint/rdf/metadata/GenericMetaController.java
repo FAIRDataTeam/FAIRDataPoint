@@ -37,7 +37,6 @@ import org.fairdatateam.fairdatapoint.security.membership.MemberService;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
-import org.eclipse.rdf4j.model.vocabulary.DCTERMS;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,11 +44,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getMetadataIdentifier;
-import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getTitle;
 import static org.fairdatateam.fairdatapoint.common.util.HttpUtil.getMetadataIRI;
-import static org.fairdatateam.fairdatapoint.rdf.RdfUtil.getStringObjectBy;
-import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
+import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.*;
 
 @Tag(name = "Metadata")
 @RestController
@@ -104,8 +100,10 @@ public class GenericMetaController {
             final MetaPathDTO entry = new MetaPathDTO();
             entry.setResourceDefinitionUuid(definition.getUuid());
             entry.setTitle(getTitle(entity).stringValue());
-            final IRI parentUri = i(getStringObjectBy(entity, entityUri, DCTERMS.IS_PART_OF));
-            Optional.ofNullable(parentUri).map(IRI::toString).ifPresent(entry::setParent);
+            final IRI parentUri = getParent(entity, entityUri);
+            if (parentUri != null) {
+                entry.setParent(parentUri.toString());
+            }
             pathMap.put(entityUri.toString(), entry);
             if (parentUri == null) {
                 break;
