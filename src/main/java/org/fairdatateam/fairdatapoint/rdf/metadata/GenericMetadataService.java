@@ -23,6 +23,7 @@
 package org.fairdatateam.fairdatapoint.rdf.metadata;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.impl.LinkedHashModel;
@@ -55,6 +56,7 @@ import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getChil
 import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getParent;
 import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataSetter.setThemeTaxonomies;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class GenericMetadataService implements MetadataService {
@@ -331,13 +333,19 @@ public class GenericMetadataService implements MetadataService {
     }
 
     /** Returns true if the resource and all its ancestors are in the PUBLISHED state. Recursive. */
-    private boolean resourceIsPublished(IRI resourceUri) throws MetadataServiceException {
+    private boolean resourceIsPublished(IRI resourceUri) {
         // short circuit if current resource is not public
         if (!metadataStateService.get(resourceUri).getState().equals(MetadataState.PUBLISHED)) {
             return false;
         }
         // at this point the current resource is public, but we need to check if ancestors are public too
-        final Value parent = getParent(read(resourceUri), resourceUri);
+        Value parent = null;
+        try {
+            parent = getParent(read(resourceUri), resourceUri);
+        }
+        catch (MetadataServiceException exception) {
+            log.warn("read() failed to find resource {} in triple store", resourceUri);
+        }
         // base case: resource has no parent, recursive case: check if parent is published
         return !(parent instanceof IRI parentUri) || resourceIsPublished(parentUri);
     }
@@ -346,7 +354,7 @@ public class GenericMetadataService implements MetadataService {
      * Checks if the specified resource is visible for the current user.
      * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
      */
-    public boolean userCanAccessResource(IRI resourceUri) throws MetadataServiceException {
+    public boolean userCanAccessResource(IRI resourceUri) {
         final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
         return userIsAuthenticated || resourceIsPublished(resourceUri);
     }
