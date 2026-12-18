@@ -55,7 +55,11 @@ public class MetadataGetter {
     }
 
     public static IRI getParent(Model metadata) {
-        return i(getObjectBy(metadata, null, DCTERMS.IS_PART_OF));
+        return getParent(metadata, null);
+    }
+
+    public static IRI getParent(Model metadata, IRI subjectIri) {
+        return i(getObjectBy(metadata, subjectIri, DCTERMS.IS_PART_OF));
     }
 
     public static List<IRI> getChildren(Model metadata, IRI child) {
