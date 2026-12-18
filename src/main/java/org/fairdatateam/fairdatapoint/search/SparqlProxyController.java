@@ -35,7 +35,11 @@ import org.eclipse.rdf4j.repository.http.HTTPRepository;
 import org.eclipse.rdf4j.repository.sparql.SPARQLRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.hibernate.validator.constraints.URL;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.InetAddressFilter;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.MultiValueMap;
@@ -44,7 +48,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.util.*;
 
 /**
@@ -89,20 +95,59 @@ public class SparqlProxyController {
     private String sparqlEndpointUrl;
 
     /**
-     * Constructor
+     * Constructor (autowired)
      */
     public SparqlProxyController(
-            Repository repository, SparqlProxyCleaningService cleaningService, RestClient.Builder restClientBuilder
-    ) {
+            ClientHttpRequestFactoryBuilder<?> requestFactoryBuilder,
+            HttpClientSettings httpClientSettings,
+            Repository repository,
+            RestClient.Builder restClientBuilder,
+            SparqlProxyCleaningService cleaningService
+    ) throws UnknownHostException {
         this.cleaningService = cleaningService;
-        this.restClient = restClientBuilder.build();
-        // todo: simplify as part of #824
+        // todo: simplify as part of #824 (or at least put this in a separate method somewhere)
         if (repository instanceof SPARQLRepository sparqlRepository) {
             this.sparqlEndpointUrl = sparqlRepository.toString();
         }
         else if (repository instanceof HTTPRepository httpRepository) {
             this.sparqlEndpointUrl = httpRepository.getRepositoryURL();
         }
+        if (this.sparqlEndpointUrl == null) {
+            // assume the RDF4J repository uses an in-memory or native store
+            this.restClient = restClientBuilder.build();
+        }
+        else {
+            // build a RestClient with an IP filter that allows the SPARQL endpoint IP, which is typically private
+            final String sparqlEndpointHost = URI.create(this.sparqlEndpointUrl).getHost();
+            final HttpClientSettings newClientSettings = getNewClientSettings(httpClientSettings, sparqlEndpointHost);
+            this.restClient = restClientBuilder.requestFactory(requestFactoryBuilder.build(newClientSettings)).build();
+        }
+    }
+
+    /**
+     * Returns a new {@code HttpClientSettings} instance with a modified {@code InetAddressFilter} that allows requests
+     * to the {@code sparqlEndpointHost} even if it uses a private IP.
+     * @see <a href="https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering">
+     * Spring RestClient configuration</a>
+     */
+    private static @NonNull HttpClientSettings getNewClientSettings(
+            HttpClientSettings httpClientSettings, String sparqlEndpointHost
+    ) {
+        if (sparqlEndpointHost == null) {
+            throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
+        }
+        final InetAddressFilter defaultFilter = httpClientSettings.inetAddressFilter();
+        // this filter evaluates the sparqlEndpointHost address at request time
+        final InetAddressFilter allowSparqlFilter = address -> {
+            try {
+                return List.of(InetAddress.getAllByName(sparqlEndpointHost)).contains(address);
+            }
+            catch (UnknownHostException exception) {
+                return false;
+            }
+        };
+        return defaultFilter == null ? httpClientSettings
+                : httpClientSettings.withInetAddressFilter(defaultFilter.or(allowSparqlFilter));
     }
 
     /**

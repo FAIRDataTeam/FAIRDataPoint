@@ -23,7 +23,6 @@
 package org.fairdatateam.fairdatapoint.security;
 
 import com.sun.net.httpserver.HttpServer;
-import org.fairdatateam.fairdatapoint.Profiles;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +38,6 @@ import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfigura
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.web.client.RestClient;
 
@@ -50,7 +48,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 // LLM generated
-@ActiveProfiles(Profiles.PRODUCTION)
 @SpringJUnitConfig({RestClientSecurityConfig.class, RestClientRedirectSecurityTest.LocalServerConfig.class})
 @ImportAutoConfiguration({HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class})
 class RestClientRedirectSecurityTest {

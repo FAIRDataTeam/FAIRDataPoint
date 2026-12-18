@@ -27,10 +27,12 @@ import org.fairdatateam.fairdatapoint.migration.triplestore.development.RdfDevel
 import org.fairdatateam.fairdatapoint.rdf.StandaloneShaclValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.http.client.InetAddressFilter;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @ActiveProfiles(Profiles.TESTING)
@@ -50,6 +52,15 @@ public abstract class WebIntegrationTest {
     public static final String NIKOLA_TOKEN = "Bearer eyJhbGciOiJIUzI1NiJ9" +
             ".eyJzdWIiOiJiNWI5MmM2OS01ZWQ5LTQwNTQtOTU0ZC0wMTIxYzI5YjY4MDAiLCJpYXQiOjE2MjA4Mzg3MDgsImV4cCI6MjUzMzcwNzY4NDYxfQ" +
             ".pEIMdmGlHbdb28vRPZMGPBAP_u41ovmE0jw4c34QjQ8";
+
+    // override the InetAddressFilter bean from RestClientSecurityConfig to allow local IP addresses in acceptance tests
+    @TestBean
+    InetAddressFilter httpClientInetAddressFilter;
+
+    // this is the factory used by the TestBean above to override the InetAddressFilter
+    static InetAddressFilter httpClientInetAddressFilter() {
+        return InetAddressFilter.all();
+    }
 
     @Autowired
     protected TestRestTemplate client;
