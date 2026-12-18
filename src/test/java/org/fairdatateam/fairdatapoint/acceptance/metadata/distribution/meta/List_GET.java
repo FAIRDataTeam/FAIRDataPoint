@@ -54,6 +54,8 @@ import static org.hamcrest.core.IsEqual.equalTo;
 @DisplayName("GET /distribution/:distributionId/meta")
 public class List_GET extends WebIntegrationTest {
 
+    private static final String MEDIA_TYPE = "application/json";
+
     @Autowired
     private UserFixtures userFixtures;
 
@@ -77,7 +79,7 @@ public class List_GET extends WebIntegrationTest {
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-1"))
                 .header(HttpHeaders.AUTHORIZATION, ALBERT_TOKEN)
-                .header(HttpHeaders.ACCEPT, "application/json")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<MetaDTO> responseType = new ParameterizedTypeReference<>() {
         };
@@ -103,7 +105,7 @@ public class List_GET extends WebIntegrationTest {
         // GIVEN:
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-1"))
-                .header(HttpHeaders.ACCEPT, "application/json")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<MetaDTO> responseType = new ParameterizedTypeReference<>() {
         };
@@ -123,7 +125,7 @@ public class List_GET extends WebIntegrationTest {
         // GIVEN: distribution-3 and dataset-3 are PUBLISHED, but part of catalog-2 which is in DRAFT state
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-3"))
-                .header(HttpHeaders.ACCEPT, "application/json")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };

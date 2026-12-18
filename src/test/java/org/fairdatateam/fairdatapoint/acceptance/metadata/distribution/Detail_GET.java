@@ -42,6 +42,8 @@ import static org.hamcrest.core.IsEqual.equalTo;
 @DisplayName("GET /distribution/:distributionId")
 public class Detail_GET extends WebIntegrationTest {
 
+    private static final String MEDIA_TYPE = "text/turtle";
+
     private URI url(String id) {
         return URI.create(format("/distribution/%s", id));
     }
@@ -52,7 +54,7 @@ public class Detail_GET extends WebIntegrationTest {
         // GIVEN:
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-1"))
-                .header(HttpHeaders.ACCEPT, "text/turtle")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };
@@ -71,7 +73,7 @@ public class Detail_GET extends WebIntegrationTest {
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-2"))
                 .header(HttpHeaders.AUTHORIZATION, ALBERT_TOKEN)
-                .header(HttpHeaders.ACCEPT, "text/turtle")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };
@@ -89,7 +91,7 @@ public class Detail_GET extends WebIntegrationTest {
         // GIVEN:
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-2"))
-                .header(HttpHeaders.ACCEPT, "text/turtle")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };
