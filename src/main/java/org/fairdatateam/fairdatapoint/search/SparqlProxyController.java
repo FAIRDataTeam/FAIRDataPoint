@@ -35,6 +35,7 @@ import org.eclipse.rdf4j.repository.http.HTTPRepository;
 import org.eclipse.rdf4j.repository.sparql.SPARQLRepository;
 import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
 import org.hibernate.validator.constraints.URL;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
@@ -116,26 +117,37 @@ public class SparqlProxyController {
             this.restClient = restClientBuilder.build();
         }
         else {
-            // build a RestClient with an IP filter exception for the SPARQL endpoint IP, which is typically private
-            // https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering
+            // build a RestClient with an IP filter that allows the SPARQL endpoint IP, which is typically private
             final String sparqlEndpointHost = URI.create(this.sparqlEndpointUrl).getHost();
-            if (sparqlEndpointHost == null) {
-                throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
-            }
-            final InetAddressFilter defaultFilter = httpClientSettings.inetAddressFilter();
-            // this filter evaluates the sparqlEndpointHost address at request time
-            final InetAddressFilter allowSparqlFilter = address -> {
-                try {
-                    return List.of(InetAddress.getAllByName(sparqlEndpointHost)).contains(address);
-                }
-                catch (UnknownHostException e) {
-                    return false;
-                }
-            };
-            final HttpClientSettings newClientSettings = defaultFilter == null ? httpClientSettings
-                    : httpClientSettings.withInetAddressFilter(defaultFilter.or(allowSparqlFilter));
+            final HttpClientSettings newClientSettings = getNewClientSettings(httpClientSettings, sparqlEndpointHost);
             this.restClient = restClientBuilder.requestFactory(requestFactoryBuilder.build(newClientSettings)).build();
         }
+    }
+
+    /**
+     * Returns a new {@code HttpClientSettings} instance with a filter that allows requests to the
+     * {@code sparqlEndpointHost} even if it uses a private IP.
+     * @see <a href="https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering">
+     * Spring RestClient configuration</a>
+     */
+    private static @NonNull HttpClientSettings getNewClientSettings(
+            HttpClientSettings httpClientSettings, String sparqlEndpointHost
+    ) {
+        if (sparqlEndpointHost == null) {
+            throw new IllegalArgumentException("sparqlEndpointUrl must have a valid host part");
+        }
+        final InetAddressFilter defaultFilter = httpClientSettings.inetAddressFilter();
+        // this filter evaluates the sparqlEndpointHost address at request time
+        final InetAddressFilter allowSparqlFilter = address -> {
+            try {
+                return List.of(InetAddress.getAllByName(sparqlEndpointHost)).contains(address);
+            }
+            catch (UnknownHostException exception) {
+                return false;
+            }
+        };
+        return defaultFilter == null ? httpClientSettings
+                : httpClientSettings.withInetAddressFilter(defaultFilter.or(allowSparqlFilter));
     }
 
     /**
