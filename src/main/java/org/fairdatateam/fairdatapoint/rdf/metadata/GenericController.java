@@ -169,7 +169,7 @@ public class GenericController {
         for (ContainerDefinition container : rd.getChildren()) {
             final IRI memberRelationUri = i(container.getRelationUri());
             for (Value childUri : getObjectsBy(entity, entityUri, memberRelationUri)) {
-                if (!metadataService.userCanAccessResource(i(childUri))) {
+                if (!metadataService.userCanSeeResource(i(childUri))) {
                     resultRdf.remove(entityUri, memberRelationUri, childUri);
                 }
             }
@@ -387,7 +387,7 @@ public class GenericController {
                 .filter(Value::isIRI)
                 .map(value -> (IRI) value)
                 .filter(childUri -> getUrlPrefix(childUri).equals(childPrefix))
-                .filter(metadataService::userCanAccessResource)
+                .filter(metadataService::userCanSeeResource)
                 .sorted(Comparator.comparing(
                         childUri -> titles.get(childUri.stringValue()),
                         // Default lexicographic order yields a stable "ABab". Case-insensitive order may yield "AaBb",
