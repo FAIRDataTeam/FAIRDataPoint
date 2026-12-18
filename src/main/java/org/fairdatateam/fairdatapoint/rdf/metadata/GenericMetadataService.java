@@ -58,6 +58,8 @@ import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataSetter.setThem
 @RequiredArgsConstructor
 public class GenericMetadataService implements MetadataService {
 
+    private static final String MSG_ERROR_DRAFT_FORBIDDEN = "You are not allowed to view this record in state DRAFT";
+
     private final CurrentUserProvider currentUserProvider;
 
     private final MemberService memberService;
@@ -325,6 +327,26 @@ public class GenericMetadataService implements MetadataService {
 
     protected MemberService getMemberService() {
         return memberService;
+    }
+
+    /**
+     * Checks if the specified resource is visible for the current user.
+     * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
+     */
+    public boolean userCanAccessResource(IRI resourceUri) {
+        final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
+        final MetadataState publicationState = metadataStateService.get(resourceUri).getState();
+        return userIsAuthenticated || publicationState.equals(MetadataState.PUBLISHED);
+    }
+
+    /**
+     * Raises an exception if the request user is not allowed to see the specified resource.
+     * This is handled by the ExceptionControllerAdvice class, which then returns HTTP status 403 FORBIDDEN.
+     */
+    public void abortIfUserCannotAccessResource(IRI resourceUri) {
+        if (!userCanAccessResource(resourceUri)) {
+            throw new ForbiddenException(MSG_ERROR_DRAFT_FORBIDDEN);
+        }
     }
 
 }
