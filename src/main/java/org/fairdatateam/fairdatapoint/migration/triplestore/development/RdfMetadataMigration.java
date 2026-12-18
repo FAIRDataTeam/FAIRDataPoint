@@ -128,6 +128,12 @@ public class RdfMetadataMigration implements Migration {
         final Model distribution2 = rdfMetadataFixtures.distribution2(fdpUrl, dataset1Uri);
         final IRI distribution2Uri = getUri(distribution2);
         genericMetadataService.create(distribution2, distribution2Uri, distributionRd);
+
+        // a published distribution of a published dataset inside a draft catalog
+        final Model distribution3 = rdfMetadataFixtures.distribution3(fdpUrl, dataset3Uri);
+        final IRI distribution3Uri = getUri(distribution3);
+        genericMetadataService.create(distribution3, distribution3Uri, distributionRd);
+        metadataStateService.modifyState(distribution3Uri, new MetaStateChangeDTO(MetadataState.PUBLISHED));
     }
 
 }

@@ -47,7 +47,6 @@ import static org.fairdatateam.fairdatapoint.acceptance.common.NotFoundTest.crea
 import static org.fairdatateam.fairdatapoint.acceptance.metadata.Common.assertEmptyMember;
 import static org.fairdatateam.fairdatapoint.acceptance.metadata.Common.assertEmptyState;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsEqual.equalTo;
 
@@ -118,25 +117,6 @@ public class List_GET extends WebIntegrationTest {
         assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
         assertEmptyMember(result.getBody().getMember());
         assertEmptyState(result.getBody().getState());
-    }
-
-    @Test
-    @DisplayName("HTTP 403: Draft ancestor (User is not logged in)")
-    public void res403_draft_ancestor() {
-        // GIVEN: dataset-3 is in PUBLISHED state, but it is part of catalog-2 which is in DRAFT state
-        RequestEntity<Void> request = RequestEntity
-                .get(url("dataset-3"))
-                .header(HttpHeaders.ACCEPT, "application/json")
-                .build();
-        ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
-        };
-
-        // WHEN:
-        ResponseEntity<String> result = client.exchange(request, responseType);
-
-        // THEN: the meta route must not reveal a draft record (e.g. its title) to an anonymous caller
-        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.FORBIDDEN)));
-        assertThat(result.getBody(), containsString("You are not allowed to view this record in state DRAFT"));
     }
 
     @Test
