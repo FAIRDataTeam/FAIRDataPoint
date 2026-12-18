@@ -58,8 +58,14 @@ public class MetadataGetter {
         return getParent(metadata, null);
     }
 
-    public static IRI getParent(Model metadata, IRI subjectIri) {
-        return i(getFirstObjectBy(metadata, subjectIri, DCTERMS.IS_PART_OF));
+    /**
+     * Searches the specified {@code metadata} graph for the parent of the specified RDF {@code subject} as specified
+     * by a {@code dcterms:isPartOf} statement. Returns the first matching parent IRI or {@code null} if no match.
+     * Note that the range for {@code dcterms:isPartOf} is undefined, but it is supposed to be used with non-literals.
+     * @see <a href="http://purl.org/dc/terms/isPartOf">dcterms:isPartOf</a>
+     */
+    public static IRI getParent(Model metadata, IRI subject) {
+        return i(getFirstObjectBy(metadata, subject, DCTERMS.IS_PART_OF));
     }
 
     public static List<IRI> getChildren(Model metadata, IRI child) {
