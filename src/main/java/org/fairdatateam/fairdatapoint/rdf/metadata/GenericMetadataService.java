@@ -24,6 +24,7 @@ package org.fairdatateam.fairdatapoint.rdf.metadata;
 
 import lombok.RequiredArgsConstructor;
 import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.impl.LinkedHashModel;
 import org.eclipse.rdf4j.model.vocabulary.DCAT;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
@@ -329,14 +330,25 @@ public class GenericMetadataService implements MetadataService {
         return memberService;
     }
 
+    /** Returns true if the resource and all its ancestors are in the PUBLISHED state. Recursive. */
+    private boolean resourceIsPublished(IRI resourceUri) throws MetadataServiceException {
+        // short circuit if current resource is not public
+        if (!metadataStateService.get(resourceUri).getState().equals(MetadataState.PUBLISHED)) {
+            return false;
+        }
+        // at this point the current resource is public, but we need to check if ancestors are public too
+        final Value parent = getParent(read(resourceUri), resourceUri);
+        // base case: resource has no parent, recursive case: check if parent is published
+        return !(parent instanceof IRI parentUri) || resourceIsPublished(parentUri);
+    }
+
     /**
      * Checks if the specified resource is visible for the current user.
      * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
      */
-    public boolean userCanAccessResource(IRI resourceUri) {
+    public boolean userCanAccessResource(IRI resourceUri) throws MetadataServiceException {
         final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
-        final MetadataState publicationState = metadataStateService.get(resourceUri).getState();
-        return userIsAuthenticated || publicationState.equals(MetadataState.PUBLISHED);
+        return userIsAuthenticated || resourceIsPublished(resourceUri);
     }
 
     /**
