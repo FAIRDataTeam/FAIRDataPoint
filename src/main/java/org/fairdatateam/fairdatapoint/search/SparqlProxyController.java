@@ -125,8 +125,8 @@ public class SparqlProxyController {
     }
 
     /**
-     * Returns a new {@code HttpClientSettings} instance with a filter that allows requests to the
-     * {@code sparqlEndpointHost} even if it uses a private IP.
+     * Returns a new {@code HttpClientSettings} instance with a modified {@code InetAddressFilter} that allows requests
+     * to the {@code sparqlEndpointHost} even if it uses a private IP.
      * @see <a href="https://docs.spring.io/spring-boot/reference/io/rest-client.html#io.rest-client.global-configuration.inetaddress-filtering">
      * Spring RestClient configuration</a>
      */
