@@ -100,7 +100,7 @@ public class GenericMetaController {
         final MemberDTO member = oMember.orElse(new MemberDTO(null, null));
 
         // 6. Get state
-        final MetaStateDTO state = metadataStateService.getState(entityUri, entity, definition, userIsAuthenticated);
+        final MetaStateDTO state = metadataStateService.getState(entityUri, entity, definition);
 
         // 7. Make path map (stop at the first ancestor the user is not allowed to see)
         final Map<String, MetaPathDTO> pathMap = new HashMap<>();

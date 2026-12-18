@@ -31,6 +31,7 @@ import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
 import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
+import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -50,6 +51,8 @@ public class MetadataStateService {
 
     private static final String MSG_NOT_FOUND = "Metadata info '%s' was not found";
 
+    private final CurrentUserProvider currentUserProvider;
+
     private final MetadataStateRepository metadataStateRepository;
 
     private final MetadataStateValidator metadataStateValidator;
@@ -62,10 +65,9 @@ public class MetadataStateService {
         return oMetadata.get();
     }
 
-    public MetaStateDTO getState(
-            IRI metadataUri, Model model, ResourceDefinition definition, boolean userIsAuthenticated
-    ) {
+    public MetaStateDTO getState(IRI metadataUri, Model model, ResourceDefinition definition) {
         // 1. Return null if the user is not logged in
+        final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
         if (!userIsAuthenticated) {
             return null;
         }
