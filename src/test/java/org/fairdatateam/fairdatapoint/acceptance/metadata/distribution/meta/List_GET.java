@@ -47,11 +47,14 @@ import static org.fairdatateam.fairdatapoint.acceptance.common.NotFoundTest.crea
 import static org.fairdatateam.fairdatapoint.acceptance.metadata.Common.assertEmptyMember;
 import static org.fairdatateam.fairdatapoint.acceptance.metadata.Common.assertEmptyState;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsEqual.equalTo;
 
 @DisplayName("GET /distribution/:distributionId/meta")
 public class List_GET extends WebIntegrationTest {
+
+    private static final String MEDIA_TYPE = "application/json";
 
     @Autowired
     private UserFixtures userFixtures;
@@ -76,7 +79,7 @@ public class List_GET extends WebIntegrationTest {
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-1"))
                 .header(HttpHeaders.AUTHORIZATION, ALBERT_TOKEN)
-                .header(HttpHeaders.ACCEPT, "application/json")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<MetaDTO> responseType = new ParameterizedTypeReference<>() {
         };
@@ -102,7 +105,7 @@ public class List_GET extends WebIntegrationTest {
         // GIVEN:
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-1"))
-                .header(HttpHeaders.ACCEPT, "application/json")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<MetaDTO> responseType = new ParameterizedTypeReference<>() {
         };
@@ -114,6 +117,25 @@ public class List_GET extends WebIntegrationTest {
         assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
         assertEmptyMember(result.getBody().getMember());
         assertEmptyState(result.getBody().getState());
+    }
+
+    @Test
+    @DisplayName("HTTP 403: Draft ancestor (User is not logged in)")
+    public void res403_draft_ancestor() {
+        // GIVEN: distribution-3 and dataset-3 are PUBLISHED, but part of catalog-2 which is in DRAFT state
+        RequestEntity<Void> request = RequestEntity
+                .get(url("distribution-3"))
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
+                .build();
+        ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
+        };
+
+        // WHEN:
+        ResponseEntity<String> result = client.exchange(request, responseType);
+
+        // THEN: the meta route must not reveal a draft record (e.g. its title) to an anonymous caller
+        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.FORBIDDEN)));
+        assertThat(result.getBody(), containsString("You are not allowed to view this record in state DRAFT"));
     }
 
     @Test

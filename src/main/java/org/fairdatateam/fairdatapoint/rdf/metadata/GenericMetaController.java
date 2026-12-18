@@ -26,7 +26,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.fairdatateam.fairdatapoint.security.membership.MemberDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaPathDTO;
@@ -57,8 +56,6 @@ public class GenericMetaController {
     @Qualifier("persistentUrl")
     private final String persistentUrl;
 
-    private final CurrentUserProvider currentUserProvider;
-
     private final GenericMetadataService metadataService;
 
     private final MemberService memberService;
@@ -84,17 +81,19 @@ public class GenericMetaController {
         IRI entityUri = getMetadataIRI(persistentUrl, urlPrefix, recordId);
         Model entity = metadataService.read(entityUri);
 
-        // 4. Get member
+        // 4. Check if it is DRAFT
+        metadataService.abortIfUserCannotAccessResource(entityUri);
+
+        // 5. Get member
         final String entityId = getMetadataIdentifier(entity).getIdentifier().getLabel();
         final Optional<MemberDTO> oMember =
                 memberService.getMemberForCurrentUser(entityId, Metadata.class);
         final MemberDTO member = oMember.orElse(new MemberDTO(null, null));
 
-        // 5. Get state
-        final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
-        final MetaStateDTO state = metadataStateService.getState(entityUri, entity, definition, userIsAuthenticated);
+        // 6. Get state
+        final MetaStateDTO state = metadataStateService.getState(entityUri, entity, definition);
 
-        // 6. Make path map
+        // 7. Make path map (stop at the first ancestor the user is not allowed to see)
         final Map<String, MetaPathDTO> pathMap = new HashMap<>();
         while (true) {
             final MetaPathDTO entry = new MetaPathDTO();
