@@ -47,7 +47,7 @@ public class MetadataGetter {
     //  Basic
     // ---------------------------------------------------------------------
     public static IRI getUri(Model metadata) {
-        return i(getSubjectBy(metadata, DCTERMS.TITLE, null));
+        return i(getFirstSubjectBy(metadata, DCTERMS.TITLE, null));
     }
 
     public static Identifier getMetadataIdentifier(Model metadata) {
