@@ -27,14 +27,17 @@ import org.eclipse.rdf4j.model.Model;
 import org.fairdatateam.fairdatapoint.BaseIntegrationTest;
 import org.fairdatateam.fairdatapoint.migration.triplestore.development.RdfMetadataFixtures;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
+import org.fairdatateam.fairdatapoint.search.dto.SearchResultDTO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 
 import java.util.List;
 
 import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getTitle;
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.core.Is.is;
 
@@ -73,6 +76,21 @@ public class SearchServiceTest extends BaseIntegrationTest {
 
         // then
         assertThat(result.size(), is(greaterThan(0)));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void processSearchResultsIgnoresResourcesWithDraftParentsIfUnauthenticated() {
+        // given search results for a PUBLISHED resource with DRAFT parents (distribution3 in RdfMetadataMigration)
+        final String distribution3Uri = persistentUrl + "/distribution/distribution-3";
+        final List<SearchResult> searchResults = List.of(
+                new SearchResult(distribution3Uri, null, null, null, null));
+
+        // when the results are processed
+        final List<SearchResultDTO> dtos = searchService.processSearchResults(searchResults);
+
+        // then no results are returned
+        assertThat(dtos, is(empty()));
     }
 
 }

@@ -182,7 +182,8 @@ public class SearchService {
         }
     }
 
-    private List<SearchResultDTO> processSearchResults(List<SearchResult> results) {
+    List<SearchResultDTO> processSearchResults(List<SearchResult> results) {
+        // todo: looks like this can be simplified considerably, e.g. get rid of the parallelstream, map to IRI, etc.
         final Map<String, SearchResultDTO> resultDtos = results
                 .stream()
                 .collect(
