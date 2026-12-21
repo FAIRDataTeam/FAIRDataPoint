@@ -46,6 +46,7 @@ public class MetadataGetter {
     // ---------------------------------------------------------------------
     //  Basic
     // ---------------------------------------------------------------------
+    // todo: this assumes the first found dcterms:title statement has the main resource as subject, which seems fragile
     public static IRI getUri(Model metadata) {
         return i(getFirstSubjectBy(metadata, DCTERMS.TITLE, null));
     }
