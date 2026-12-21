@@ -67,7 +67,7 @@ public class RdfUtil {
         return !objects.isEmpty() ? objects.getFirst() : null;
     }
 
-    public static String getStringObjectBy(Model model, Resource subject, IRI predicate) {
+    public static String getFirstObjectStringBy(Model model, Resource subject, IRI predicate) {
         final Value object = getFirstObjectBy(model, subject, predicate);
         return object != null ? object.stringValue() : null;
     }
