@@ -109,7 +109,7 @@ public class MetadataStateService {
             T(org.fairdatateam.fairdatapoint.rdf.metadata.Metadata).getName(), 'WRITE')
             or hasRole('ADMIN')
             """)
-    // todo: it makes not sense that we need to provide a DTO at this level, we only care about the actual state
+    // todo: it makes no sense that we need to provide a DTO at this level, we only care about the actual state
     public void modifyState(IRI metadataUri, MetaStateChangeDTO reqDto) {
         // 1. Get metadata info for current
         final Optional<Metadata> oMetadata = metadataStateRepository.findByUri(metadataUri.stringValue());
@@ -119,7 +119,7 @@ public class MetadataStateService {
         final Metadata metadata = oMetadata.get();
 
         // 2. Validate
-        // todo: it makes not sense that we need to provide a DTO at this level
+        // todo: it makes no sense that we need to provide a DTO at this level
         metadataStateValidator.validate(reqDto, metadata);
 
         // 3. Update
