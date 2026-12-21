@@ -39,7 +39,7 @@ import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.fairdatateam.fairdatapoint.rdf.RdfUtil.getStringObjectBy;
+import static org.fairdatateam.fairdatapoint.rdf.RdfUtil.getFirstObjectStringBy;
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 
 @Component
@@ -67,7 +67,7 @@ public class RdfEntitiesNamespaceRetriever implements RdfEntitiesRetriever {
                         final Model model = QueryResults.asModel(
                                 conn.getStatements(subject, null, null)
                         );
-                        final String label = getStringObjectBy(model, subject, RDFS.LABEL);
+                        final String label = getFirstObjectStringBy(model, subject, RDFS.LABEL);
                         if (label != null) {
                             entities.put(subject.stringValue(), label);
                         }

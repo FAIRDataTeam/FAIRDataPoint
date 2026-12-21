@@ -46,7 +46,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import static org.fairdatateam.fairdatapoint.rdf.RdfUtil.getSubjectBy;
+import static org.fairdatateam.fairdatapoint.rdf.RdfUtil.getFirstSubjectBy;
 import static org.fairdatateam.fairdatapoint.common.util.SpringResourceReader.getResource;
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.s;
@@ -65,7 +65,7 @@ public class RdfIOUtil {
         // - get baseUri
         final Resource oldBaseUri = rdfTypes
                 .stream()
-                .map(rdfType -> getSubjectBy(oldModel, RDF.TYPE, i(rdfType)))
+                .map(rdfType -> getFirstSubjectBy(oldModel, RDF.TYPE, i(rdfType)))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElseThrow(() -> new ValidationException(MSG_NO_RDF_TYPE));

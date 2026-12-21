@@ -46,8 +46,9 @@ public class MetadataGetter {
     // ---------------------------------------------------------------------
     //  Basic
     // ---------------------------------------------------------------------
+    // todo: this assumes the first found dcterms:title statement has the main resource as subject, which seems fragile
     public static IRI getUri(Model metadata) {
-        return i(getSubjectBy(metadata, DCTERMS.TITLE, null));
+        return i(getFirstSubjectBy(metadata, DCTERMS.TITLE, null));
     }
 
     public static Identifier getMetadataIdentifier(Model metadata) {
@@ -103,22 +104,22 @@ public class MetadataGetter {
     }
 
     public static OffsetDateTime getIssued(Model metadata) {
-        final String result = getStringObjectBy(metadata, null, FDP.METADATAISSUED);
+        final String result = getFirstObjectStringBy(metadata, null, FDP.METADATAISSUED);
         return result != null ? parseDateTimeLiteral(result) : null;
     }
 
     public static OffsetDateTime getModified(Model metadata) {
-        final String result = getStringObjectBy(metadata, null, FDP.METADATAMODIFIED);
+        final String result = getFirstObjectStringBy(metadata, null, FDP.METADATAMODIFIED);
         return result != null ? parseDateTimeLiteral(result) : null;
     }
 
     public static OffsetDateTime getMetadataIssued(Model metadata) {
-        final String result = getStringObjectBy(metadata, null, DCTERMS.ISSUED);
+        final String result = getFirstObjectStringBy(metadata, null, DCTERMS.ISSUED);
         return result != null ? parseDateTimeLiteral(result) : null;
     }
 
     public static OffsetDateTime getMetadataModified(Model metadata) {
-        final String result = getStringObjectBy(metadata, null, DCTERMS.MODIFIED);
+        final String result = getFirstObjectStringBy(metadata, null, DCTERMS.MODIFIED);
         return result != null ? parseDateTimeLiteral(result) : null;
     }
 

@@ -42,7 +42,7 @@ public class RdfUtil {
                 .collect(Collectors.toList());
     }
 
-    public static Resource getSubjectBy(Model model, IRI predicate, Resource object) {
+    public static Resource getFirstSubjectBy(Model model, IRI predicate, Resource object) {
         final List<Resource> subjects = getSubjectsBy(model, predicate, object);
         return !subjects.isEmpty() ? subjects.getFirst() : null;
     }
@@ -67,7 +67,7 @@ public class RdfUtil {
         return !objects.isEmpty() ? objects.getFirst() : null;
     }
 
-    public static String getStringObjectBy(Model model, Resource subject, IRI predicate) {
+    public static String getFirstObjectStringBy(Model model, Resource subject, IRI predicate) {
         final Value object = getFirstObjectBy(model, subject, predicate);
         return object != null ? object.stringValue() : null;
     }
