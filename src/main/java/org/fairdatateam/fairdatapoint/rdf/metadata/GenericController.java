@@ -160,10 +160,10 @@ public class GenericController {
         resultRdf.addAll(entity);
 
         // 4. Check if it is DRAFT
-        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
-        metadataService.abortIfUserCannotAccessResource(entityUri, userIsAuthenticated);
+        metadataService.abortIfUserCannotAccessResource(entityUri);
 
         // 5. Filter children
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
         for (ContainerDefinition container : rd.getChildren()) {
             final IRI memberRelationUri = i(container.getRelationUri());
             for (Value childUri : getObjectsBy(entity, entityUri, memberRelationUri)) {

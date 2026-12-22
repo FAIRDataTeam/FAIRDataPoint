@@ -355,21 +355,18 @@ public class GenericMetadataService implements MetadataService {
      * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
      */
     public boolean userCanSeeResource(IRI resourceUri, boolean userIsAuthenticated) {
+        // a userIsAuthenticated argument is used here instead of calling currentUserProvider.isAuthenticated()
+        // directly, because the latter would cause redundant database lookups if the method is called in a loop
         return userIsAuthenticated || resourceIsPublished(resourceUri);
     }
 
     /**
-     * Raises an exception if the user is not allowed to see the specified resource.
+     * Raises an exception if the current user is not allowed to see the specified resource.
      * This is handled by the ExceptionControllerAdvice class, which then returns HTTP status 403 FORBIDDEN.
      */
-    public void abortIfUserCannotAccessResource(IRI resourceUri, boolean userIsAuthenticated) {
-        if (!userCanSeeResource(resourceUri, userIsAuthenticated)) {
+    public void abortIfUserCannotAccessResource(IRI resourceUri) {
+        if (!userCanSeeResource(resourceUri, currentUserProvider.isAuthenticated())) {
             throw new ForbiddenException(MSG_ERROR_DRAFT_FORBIDDEN);
         }
-    }
-
-    /** Raises an exception if the current user is not allowed to see the specified resource. */
-    public void abortIfUserCannotAccessResource(IRI resourceUri) {
-        abortIfUserCannotAccessResource(resourceUri, currentUserProvider.isAuthenticated());
     }
 }
