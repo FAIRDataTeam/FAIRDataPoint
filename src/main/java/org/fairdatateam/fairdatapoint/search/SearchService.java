@@ -25,6 +25,7 @@ package org.fairdatateam.fairdatapoint.search;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.rdf.metadata.GenericMetadataService;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
+import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.fairdatateam.fairdatapoint.settings.SettingsSearchFilter;
 import org.fairdatateam.fairdatapoint.search.dto.*;
 import org.fairdatateam.fairdatapoint.settings.SettingsService;
@@ -58,6 +59,8 @@ public class SearchService {
 
     private static String queryTemplate;
 
+    private final CurrentUserProvider currentUserProvider;
+
     private final GenericMetadataService metadataService;
 
     private final MetadataRdfRepository metadataRdfRepository;
@@ -75,6 +78,7 @@ public class SearchService {
      * Constructor (autowired)
      */
     public SearchService(
+            CurrentUserProvider currentUserProvider,
             MetadataRdfRepository metadataRdfRepository,
             GenericMetadataService metadataService,
             String persistentUrl,
@@ -82,6 +86,7 @@ public class SearchService {
             SearchFilterCache searchFilterCache,
             SettingsService settingsService
     ) {
+        this.currentUserProvider = currentUserProvider;
         this.metadataRdfRepository = metadataRdfRepository;
         this.metadataService = metadataService;
         this.persistentUrl = persistentUrl;
@@ -182,6 +187,7 @@ public class SearchService {
 
     List<SearchResultDTO> processSearchResults(List<SearchResult> results) {
         // todo: looks like this can be simplified considerably, e.g. get rid of the parallelstream, map to IRI, etc.
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
         final Map<String, SearchResultDTO> resultDtos = results
                 .stream()
                 .collect(
@@ -192,7 +198,7 @@ public class SearchService {
                 )
                 .entrySet()
                 .parallelStream()
-                .filter(entry -> metadataService.userCanSeeResource(i(entry.getKey())))
+                .filter(entry -> metadataService.userCanSeeResource(i(entry.getKey()), userIsAuthenticated))
                 .map(entry -> searchMapper.toResultDTO(entry.getKey(), entry.getValue()))
                 .collect(Collectors.toMap(SearchResultDTO::getUri, Function.identity()));
         return results
