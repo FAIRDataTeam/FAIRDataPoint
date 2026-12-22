@@ -28,7 +28,6 @@ import org.fairdatateam.fairdatapoint.BaseIntegrationTest;
 import org.fairdatateam.fairdatapoint.migration.triplestore.development.RdfMetadataFixtures;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.search.dto.SearchResultDTO;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithAnonymousUser;
@@ -62,25 +61,9 @@ public class SearchServiceTest extends BaseIntegrationTest {
     // distribution3 and its parent dataset3 are PUBLISHED but its ancestor catalog2 is DRAFT
     private final String publishedResourceWithDraftAncestor = "/distribution/distribution-3";
 
-    private SearchResult searchResultForPublished;
-
-    private SearchResult searchResultForDraft;
-
-    private SearchResult searchResultForPublishedWithDraftAncestor;
-
     /** returns URL for resource (using a method because persistentUrl is not available before construction) */
     private String urlFor(String resourcePath) {
         return persistentUrl + resourcePath;
-    }
-
-    @BeforeEach
-    void setup() {
-        searchResultForPublished = new SearchResult(
-                urlFor(publishedResource), null, null, null, null);
-        searchResultForDraft = new SearchResult(
-                urlFor(draftResource), null, null, null, null);
-        searchResultForPublishedWithDraftAncestor = new SearchResult(
-                urlFor(publishedResourceWithDraftAncestor), null, null, null, null);
     }
 
     @Test
@@ -109,32 +92,32 @@ public class SearchServiceTest extends BaseIntegrationTest {
         assertThat(result.size(), is(greaterThan(0)));
     }
 
+    /** Calls processSearchResults() on mock search results and returns the URIs extracted from the resulting DTOs */
+    private List<String> processedSearchResultUris() {
+        // create search results for a DRAFT resource and PUBLISHED resources with either PUBLIC or DRAFT ancestors
+        final List<SearchResult> searchResults = List.of(
+                new SearchResult(urlFor(publishedResource), null, null, null, null),
+                new SearchResult(urlFor(draftResource), null, null, null, null),
+                new SearchResult(urlFor(publishedResourceWithDraftAncestor), null, null, null, null)
+        );
+        // process the search results
+        final List<SearchResultDTO> searchResultDTOS = searchService.processSearchResults(searchResults);
+        // return only the URIs
+        return searchResultDTOS.stream().map(SearchResultDTO::getUri).toList();
+    }
+
     @Test
     @WithAnonymousUser
     void draftResourcesAreNotProcessedForUnauthenticatedUser() {
-        // given mock search results
-        final List<SearchResult> searchResults = List.of(
-                searchResultForDraft, searchResultForPublished, searchResultForPublishedWithDraftAncestor);
-
-        // when the results are processed
-        final List<SearchResultDTO> searchResultDTOS = searchService.processSearchResults(searchResults);
-
-        // then only the result for PUBLISHED resource with PUBLISHED ancestors is
-        assertThat(searchResultDTOS.size(), is(equalTo(1)));
-        assertThat(searchResultDTOS.getFirst().getUri(), is(equalTo(urlFor(publishedResource))));
+        // only the search result for the PUBLISHED resource with PUBLISHED ancestors is included
+        assertThat(processedSearchResultUris(), containsInAnyOrder(urlFor(publishedResource)));
     }
 
     @Test
     @WithMockUser
     void draftResourcesAreProcessedForAuthenticatedUser() {
-        // given mock search results
-        final List<SearchResult> searchResults = List.of(
-                searchResultForDraft, searchResultForPublished, searchResultForPublishedWithDraftAncestor);
-
-        // when the results are processed
-        final List<SearchResultDTO> searchResultDTOS = searchService.processSearchResults(searchResults);
-
-        // then all corresponding DTOs are returned
-        assertThat(searchResultDTOS.size(), is(equalTo(searchResults.size())));
+        // all search results are included
+        assertThat(processedSearchResultUris(), containsInAnyOrder(
+                urlFor(publishedResource), urlFor(draftResource), urlFor(publishedResourceWithDraftAncestor)));
     }
 }
