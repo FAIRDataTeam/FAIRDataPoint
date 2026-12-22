@@ -208,6 +208,9 @@ public class MetadataRdfRepositoryTest extends WebIntegrationTest {
 
     @Test
     public void saveWorks() throws Exception {
+        // clean slate (see #1106)
+        metadataRdfRepository.removeAll();
+
         // GIVEN:
         Model metadata = testMetadataFixtures.c1_d2_distribution3();
         IRI context = getUri(metadata);

@@ -26,8 +26,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.fairdatateam.fairdatapoint.common.error.ForbiddenException;
-import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.fairdatateam.fairdatapoint.security.membership.MemberDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaDTO;
 import org.fairdatateam.fairdatapoint.rdf.metadata.dto.MetaPathDTO;
@@ -55,12 +53,8 @@ public class GenericMetaController {
 
     private static final int SUPPORTED_URL_FRAGMENTS = 3;
 
-    private static final String MSG_ERROR_DRAFT_FORBIDDEN = "You are not allowed to view this record in state DRAFT";
-
     @Qualifier("persistentUrl")
     private final String persistentUrl;
-
-    private final CurrentUserProvider currentUserProvider;
 
     private final GenericMetadataService metadataService;
 
@@ -88,10 +82,7 @@ public class GenericMetaController {
         Model entity = metadataService.read(entityUri);
 
         // 4. Check if it is DRAFT
-        final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
-        if (!userCanAccessResource(entityUri, userIsAuthenticated)) {
-            throw new ForbiddenException(MSG_ERROR_DRAFT_FORBIDDEN);
-        }
+        metadataService.abortIfUserCannotAccessResource(entityUri);
 
         // 5. Get member
         final String entityId = getMetadataIdentifier(entity).getIdentifier().getLabel();
@@ -100,7 +91,7 @@ public class GenericMetaController {
         final MemberDTO member = oMember.orElse(new MemberDTO(null, null));
 
         // 6. Get state
-        final MetaStateDTO state = metadataStateService.getState(entityUri, entity, definition, userIsAuthenticated);
+        final MetaStateDTO state = metadataStateService.getState(entityUri, entity, definition);
 
         // 7. Make path map (stop at the first ancestor the user is not allowed to see)
         final Map<String, MetaPathDTO> pathMap = new HashMap<>();
@@ -113,7 +104,7 @@ public class GenericMetaController {
                 entry.setParent(parentUri.toString());
             }
             pathMap.put(entityUri.toString(), entry);
-            if (parentUri == null || !userCanAccessResource(parentUri, userIsAuthenticated)) {
+            if (parentUri == null) {
                 break;
             }
             entity = metadataService.read(parentUri);
@@ -144,14 +135,6 @@ public class GenericMetaController {
         metadataStateService.modifyState(entityUri, reqDto);
 
         return reqDto;
-    }
-
-    /**
-     * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
-     */
-    private boolean userCanAccessResource(IRI metadataUri, boolean userIsAuthenticated) {
-        return userIsAuthenticated
-                || metadataStateService.get(metadataUri).getState().equals(MetadataState.PUBLISHED);
     }
 
     private String getResourceNameForList(String url) throws MetadataServiceException {

@@ -22,6 +22,7 @@
  */
 package org.fairdatateam.fairdatapoint.security;
 
+import lombok.RequiredArgsConstructor;
 import org.fairdatateam.fairdatapoint.user.UserRepository;
 import org.fairdatateam.fairdatapoint.user.User;
 import org.springframework.security.core.Authentication;
@@ -31,16 +32,10 @@ import org.springframework.stereotype.Service;
 import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 public class CurrentUserProvider {
 
     private final UserRepository userRepository;
-
-    /**
-     * Constructor (autowired)
-     */
-    public CurrentUserProvider(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
 
     /**
      * Returns the uuid for the currently authenticated spring security user, if available
@@ -64,4 +59,8 @@ public class CurrentUserProvider {
         return getCurrentUserUuid().flatMap(userRepository::findByUuid);
     }
 
+    /** Returns true if the current user is logged in (i.e. authenticated) */
+    public boolean isAuthenticated() {
+        return getCurrentUser().isPresent();
+    }
 }

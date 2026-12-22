@@ -33,7 +33,6 @@ import org.fairdatateam.fairdatapoint.rdf.schema.MetadataSchemaService;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.fairdatateam.fairdatapoint.search.SearchFilterCache;
 import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
-import org.fairdatateam.fairdatapoint.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,11 +43,11 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 
 @SpringJUnitConfig(classes = { GenericController.class, GenericControllerTest.Config.class })
@@ -165,8 +164,7 @@ public class GenericControllerTest {
 
         // set up mocks
         when(metadataService.read(entityUri)).thenReturn(catalog0);
-        when(currentUserProvider.getCurrentUser()).thenReturn(Optional.of(new User()));
-        when(metadataStateService.get(any(IRI.class))).thenReturn(new Metadata(null, null, MetadataState.PUBLISHED));
+        when(metadataService.userCanSeeResource(any(IRI.class), anyBoolean())).thenReturn(true);
         when(metadataRdfRepository.findChildTitles(entityUri, relationUri)).thenReturn(datasetTitles);
 
         // evaluate

@@ -31,7 +31,6 @@ import org.fairdatateam.fairdatapoint.common.error.ValidationException;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
 import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
-import org.fairdatateam.fairdatapoint.user.User;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.fairdatateam.fairdatapoint.rdf.schema.MetadataSchemaService;
 import org.fairdatateam.fairdatapoint.search.SearchFilterCache;
@@ -68,8 +67,6 @@ import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getPare
 @RequiredArgsConstructor
 public class GenericController {
 
-    private static final String MSG_ERROR_DRAFT_FORBIDDEN = "You are not allowed to view this record in state DRAFT";
-
     // lombok is configured to copy the qualifier into the generated constructor, see lombok.config
     @Qualifier("persistentUrl")
     private final String persistentUrl;
@@ -83,8 +80,6 @@ public class GenericController {
     private final MetadataEnhancer metadataEnhancer;
 
     private final MetadataSchemaService metadataSchemaService;
-
-    private final MetadataStateService metadataStateService;
 
     private final ResourceDefinitionService resourceDefinitionService;
 
@@ -121,15 +116,15 @@ public class GenericController {
         resultRdf.addAll(entity);
 
         // 3. Check if it is DRAFT
-        abortIfUserCannotAccessResource(entityUri);
+        metadataService.abortIfUserCannotAccessResource(entityUri);
 
         // 4. Enhance
         metadataEnhancer.enhanceWithResourceDefinition(entityUri, rd, resultRdf);
 
-        // 5. Get parents (stop at the first parent the user is not allowed to see)
+        // 5. Get parents
         while (true) {
             final IRI parentUri = getParent(entity, entityUri);
-            if (parentUri == null || !userCanAccessResource(parentUri)) {
+            if (parentUri == null) {
                 break;
             }
             final Model parent = metadataService.read(parentUri);
@@ -165,13 +160,14 @@ public class GenericController {
         resultRdf.addAll(entity);
 
         // 4. Check if it is DRAFT
-        abortIfUserCannotAccessResource(entityUri);
+        metadataService.abortIfUserCannotAccessResource(entityUri);
 
         // 5. Filter children
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
         for (ContainerDefinition container : rd.getChildren()) {
             final IRI memberRelationUri = i(container.getRelationUri());
             for (Value childUri : getObjectsBy(entity, entityUri, memberRelationUri)) {
-                if (!userCanAccessResource(i(childUri))) {
+                if (!metadataService.userCanSeeResource(i(childUri), userIsAuthenticated)) {
                     resultRdf.remove(entityUri, memberRelationUri, childUri);
                 }
             }
@@ -194,9 +190,8 @@ public class GenericController {
     ) throws MetadataServiceException {
         // 1. Check if user is authenticated
         //     - it can't be in SecurityConfig because the authentication is done based on content-type
-        final Optional<User> oUser = currentUserProvider.getCurrentUser();
-        if (oUser.isEmpty()) {
-            throw new ForbiddenException("You have to be login at first");
+        if (!currentUserProvider.isAuthenticated()) {
+            throw new ForbiddenException("Please log in first");
         }
 
         // 2. Init
@@ -321,7 +316,7 @@ public class GenericController {
         final IRI entityUri = getMetadataIRI(persistentUrl, urlPrefix, recordId);
 
         // Check resource access
-        abortIfUserCannotAccessResource(entityUri);
+        metadataService.abortIfUserCannotAccessResource(entityUri);
 
         // Get the resource definitions for the specified resource type and child resource type
         final ResourceDefinition resourceDefinition = resourceDefinitionService.getByUrlPrefix(urlPrefix);
@@ -383,13 +378,14 @@ public class GenericController {
         // Get the RDF-object URIs for the specified RDF-subject (entityUri) and RDF-predicate (relationUri),
         // filtered by access and sorted by title. For example, the full list of URIs (childUri) of all the dataset
         // resources that are part of our catalog.
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
         return entity.filter(entityUri, relationUri, null)
                 .stream()
                 .map(Statement::getObject)
                 .filter(Value::isIRI)
                 .map(value -> (IRI) value)
                 .filter(childUri -> getUrlPrefix(childUri).equals(childPrefix))
-                .filter(this::userCanAccessResource)
+                .filter(childUri -> metadataService.userCanSeeResource(childUri, userIsAuthenticated))
                 .sorted(Comparator.comparing(
                         childUri -> titles.get(childUri.stringValue()),
                         // Default lexicographic order yields a stable "ABab". Case-insensitive order may yield "AaBb",
@@ -436,23 +432,4 @@ public class GenericController {
         return format("<%s/page/%s?page=%d&size=%d>; rel=\"%s\"", entityUrl, childPrefix, page, size, rel);
     }
 
-    /**
-     * Checks if the specified resource is visible for the current user.
-     * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
-     */
-    private boolean userCanAccessResource(IRI metadataUri) {
-        final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
-        final MetadataState publicationState = metadataStateService.get(metadataUri).getState();
-        return userIsAuthenticated || publicationState.equals(MetadataState.PUBLISHED);
-    }
-
-    /**
-     * Raises an exception if the request user is not allowed to see the specified resource.
-     * This is handled by the ExceptionControllerAdvice class, which then returns HTTP status 403 FORBIDDEN.
-     */
-    private void abortIfUserCannotAccessResource(IRI resourceUri) {
-        if (!userCanAccessResource(resourceUri)) {
-            throw new ForbiddenException(MSG_ERROR_DRAFT_FORBIDDEN);
-        }
-    }
 }

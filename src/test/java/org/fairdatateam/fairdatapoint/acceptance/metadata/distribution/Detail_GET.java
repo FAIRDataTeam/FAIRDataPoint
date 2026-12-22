@@ -36,11 +36,14 @@ import java.net.URI;
 import static java.lang.String.format;
 import static org.fairdatateam.fairdatapoint.acceptance.common.NotFoundTest.createUserNotFoundTestGetRDF;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsEqual.equalTo;
 
 @DisplayName("GET /distribution/:distributionId")
 public class Detail_GET extends WebIntegrationTest {
+
+    private static final String MEDIA_TYPE = "text/turtle";
 
     private URI url(String id) {
         return URI.create(format("/distribution/%s", id));
@@ -52,7 +55,7 @@ public class Detail_GET extends WebIntegrationTest {
         // GIVEN:
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-1"))
-                .header(HttpHeaders.ACCEPT, "text/turtle")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };
@@ -71,7 +74,7 @@ public class Detail_GET extends WebIntegrationTest {
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-2"))
                 .header(HttpHeaders.AUTHORIZATION, ALBERT_TOKEN)
-                .header(HttpHeaders.ACCEPT, "text/turtle")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };
@@ -89,7 +92,7 @@ public class Detail_GET extends WebIntegrationTest {
         // GIVEN:
         RequestEntity<Void> request = RequestEntity
                 .get(url("distribution-2"))
-                .header(HttpHeaders.ACCEPT, "text/turtle")
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
                 .build();
         ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
         };
@@ -100,6 +103,25 @@ public class Detail_GET extends WebIntegrationTest {
         // THEN:
         assertThat(result.getStatusCode(), is(equalTo(HttpStatus.FORBIDDEN)));
         assertThat(result.getBody(), is(equalTo("You are not allowed to view this record in state DRAFT")));
+    }
+
+    @Test
+    @DisplayName("HTTP 403: Draft ancestor (User is not logged in)")
+    public void res403_draft_ancestor() {
+        // GIVEN: distribution-3 and dataset-3 are PUBLISHED, but part of catalog-2 which is in DRAFT state
+        RequestEntity<Void> request = RequestEntity
+                .get(url("distribution-3"))
+                .header(HttpHeaders.ACCEPT, MEDIA_TYPE)
+                .build();
+        ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
+        };
+
+        // WHEN:
+        ResponseEntity<String> result = client.exchange(request, responseType);
+
+        // THEN: the meta route must not reveal a draft record (e.g. its title) to an anonymous caller
+        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.FORBIDDEN)));
+        assertThat(result.getBody(), containsString("You are not allowed to view this record in state DRAFT"));
     }
 
     @Test

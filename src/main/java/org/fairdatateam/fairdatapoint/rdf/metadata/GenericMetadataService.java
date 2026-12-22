@@ -23,7 +23,9 @@
 package org.fairdatateam.fairdatapoint.rdf.metadata;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.impl.LinkedHashModel;
 import org.eclipse.rdf4j.model.vocabulary.DCAT;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
@@ -54,9 +56,12 @@ import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getChil
 import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getParent;
 import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataSetter.setThemeTaxonomies;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class GenericMetadataService implements MetadataService {
+
+    private static final String MSG_ERROR_DRAFT_FORBIDDEN = "You are not allowed to view this record in state DRAFT";
 
     private final CurrentUserProvider currentUserProvider;
 
@@ -327,4 +332,42 @@ public class GenericMetadataService implements MetadataService {
         return memberService;
     }
 
+    /** Returns true if the resource and all its ancestors are in the PUBLISHED state. Recursive. */
+    private boolean resourceIsPublished(IRI resourceUri) {
+        // short circuit if current resource is not published
+        if (!metadataStateService.get(resourceUri).getState().equals(MetadataState.PUBLISHED)) {
+            return false;
+        }
+        // at this point the current resource is published, but we need to check if ancestors are published too
+        Value parent = null;
+        try {
+            parent = getParent(read(resourceUri), resourceUri);
+        }
+        catch (MetadataServiceException exception) {
+            log.warn("read() failed to find resource {} in triple store", resourceUri);
+            return false;
+        }
+        // base case: resource has no parent, recursive case: check if parent is published
+        return !(parent instanceof IRI parentUri) || resourceIsPublished(parentUri);
+    }
+
+    /**
+     * Evaluates resource visibility depending on the resource publication state and user authentication state.
+     * DRAFT resources are only visible for authenticated users, PUBLISHED resources are always visible.
+     */
+    public boolean userCanSeeResource(IRI resourceUri, boolean userIsAuthenticated) {
+        // a userIsAuthenticated argument is used here instead of calling currentUserProvider.isAuthenticated()
+        // directly, because the latter would cause redundant database lookups if the method is called in a loop
+        return userIsAuthenticated || resourceIsPublished(resourceUri);
+    }
+
+    /**
+     * Raises an exception if the current user is not allowed to see the specified resource.
+     * This is handled by the ExceptionControllerAdvice class, which then returns HTTP status 403 FORBIDDEN.
+     */
+    public void abortIfUserCannotAccessResource(IRI resourceUri) {
+        if (!userCanSeeResource(resourceUri, currentUserProvider.isAuthenticated())) {
+            throw new ForbiddenException(MSG_ERROR_DRAFT_FORBIDDEN);
+        }
+    }
 }

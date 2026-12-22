@@ -31,6 +31,7 @@ import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
 import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
+import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -50,6 +51,8 @@ public class MetadataStateService {
 
     private static final String MSG_NOT_FOUND = "Metadata info '%s' was not found";
 
+    private final CurrentUserProvider currentUserProvider;
+
     private final MetadataStateRepository metadataStateRepository;
 
     private final MetadataStateValidator metadataStateValidator;
@@ -62,11 +65,9 @@ public class MetadataStateService {
         return oMetadata.get();
     }
 
-    public MetaStateDTO getState(
-            IRI metadataUri, Model model, ResourceDefinition definition, boolean userIsAuthenticated
-    ) {
+    public MetaStateDTO getState(IRI metadataUri, Model model, ResourceDefinition definition) {
         // 1. Return null if the user is not logged in
-        if (!userIsAuthenticated) {
+        if (!currentUserProvider.isAuthenticated()) {
             return null;
         }
 
@@ -107,6 +108,7 @@ public class MetadataStateService {
             T(org.fairdatateam.fairdatapoint.rdf.metadata.Metadata).getName(), 'WRITE')
             or hasRole('ADMIN')
             """)
+    // todo: it makes no sense that we need to provide a DTO at this level, we only care about the actual state
     public void modifyState(IRI metadataUri, MetaStateChangeDTO reqDto) {
         // 1. Get metadata info for current
         final Optional<Metadata> oMetadata = metadataStateRepository.findByUri(metadataUri.stringValue());
@@ -116,6 +118,7 @@ public class MetadataStateService {
         final Metadata metadata = oMetadata.get();
 
         // 2. Validate
+        // todo: it makes no sense that we need to provide a DTO at this level
         metadataStateValidator.validate(reqDto, metadata);
 
         // 3. Update

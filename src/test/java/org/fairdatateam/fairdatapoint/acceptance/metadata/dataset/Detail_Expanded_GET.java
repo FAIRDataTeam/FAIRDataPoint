@@ -157,10 +157,9 @@ public class Detail_Expanded_GET extends WebIntegrationTest {
     }
 
     @Test
-    @DisplayName("HTTP 200: Draft parent (User is not logged in) is not included")
-    public void res200_draftParent_notLoggedIn() throws Exception {
+    public void accessDeniedIfParentIsDraftAndUserNotLoggedIn() throws Exception {
         // GIVEN: dataset-1 is PUBLISHED, its parent catalog-1 is DRAFT
-        final IRI catalogUri = i(makeParentOfDataset1Draft());
+        makeParentOfDataset1Draft();
         RequestEntity<Void> request = RequestEntity
                 .get(url("dataset-1"))
                 .header(HttpHeaders.ACCEPT, "text/turtle")
@@ -171,10 +170,8 @@ public class Detail_Expanded_GET extends WebIntegrationTest {
         // WHEN:
         ResponseEntity<String> result = client.exchange(request, responseType);
 
-        // THEN: the published dataset is returned, but none of the metadata of its DRAFT parent
-        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
-        assertThat("metadata of the DRAFT parent must not be returned to an anonymous user",
-                parseTurtle(result.getBody()).filter(catalogUri, null, null).isEmpty(), is(true));
+        // THEN: unauthenticated access to the PUBLISHED dataset is denied because its parent is DRAFT
+        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.FORBIDDEN)));
     }
 
     @Test
