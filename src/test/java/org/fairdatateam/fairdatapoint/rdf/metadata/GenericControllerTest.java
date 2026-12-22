@@ -47,6 +47,7 @@ import java.util.Map;
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 
 @SpringJUnitConfig(classes = { GenericController.class, GenericControllerTest.Config.class })
@@ -163,7 +164,7 @@ public class GenericControllerTest {
 
         // set up mocks
         when(metadataService.read(entityUri)).thenReturn(catalog0);
-        when(metadataService.userCanSeeResource(any(IRI.class))).thenReturn(true);
+        when(metadataService.userCanSeeResource(any(IRI.class), anyBoolean())).thenReturn(true);
         when(metadataRdfRepository.findChildTitles(entityUri, relationUri)).thenReturn(datasetTitles);
 
         // evaluate
