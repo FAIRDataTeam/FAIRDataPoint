@@ -67,8 +67,7 @@ public class MetadataStateService {
 
     public MetaStateDTO getState(IRI metadataUri, Model model, ResourceDefinition definition) {
         // 1. Return null if the user is not logged in
-        final boolean userIsAuthenticated = currentUserProvider.getCurrentUser().isPresent();
-        if (!userIsAuthenticated) {
+        if (!currentUserProvider.isAuthenticated()) {
             return null;
         }
 
