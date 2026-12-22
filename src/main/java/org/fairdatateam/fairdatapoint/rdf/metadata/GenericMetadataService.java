@@ -345,6 +345,7 @@ public class GenericMetadataService implements MetadataService {
         }
         catch (MetadataServiceException exception) {
             log.warn("read() failed to find resource {} in triple store", resourceUri);
+            return false;
         }
         // base case: resource has no parent, recursive case: check if parent is published
         return !(parent instanceof IRI parentUri) || resourceIsPublished(parentUri);
