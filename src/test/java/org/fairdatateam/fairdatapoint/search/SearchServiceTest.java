@@ -28,17 +28,18 @@ import org.fairdatateam.fairdatapoint.BaseIntegrationTest;
 import org.fairdatateam.fairdatapoint.migration.triplestore.development.RdfMetadataFixtures;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.search.dto.SearchResultDTO;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import java.util.List;
 
 import static org.fairdatateam.fairdatapoint.rdf.metadata.MetadataGetter.getTitle;
 import static org.fairdatateam.fairdatapoint.common.util.ValueFactoryHelper.i;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.*;
 import static org.hamcrest.core.Is.is;
 
 public class SearchServiceTest extends BaseIntegrationTest {
@@ -51,6 +52,36 @@ public class SearchServiceTest extends BaseIntegrationTest {
 
     @Autowired
     private RdfMetadataFixtures rdfMetadataFixtures;
+
+    // distribution1 and all its ancestors are PUBLISHED (see RdfMetadataMigration)
+    private final String publishedResource = "/distribution/distribution-1";
+
+    // distribution2 is a DRAFT
+    private final String draftResource = "/distribution/distribution-2";
+
+    // distribution3 and its parent dataset3 are PUBLISHED but its ancestor catalog2 is DRAFT
+    private final String publishedResourceWithDraftAncestor = "/distribution/distribution-3";
+
+    private SearchResult searchResultForPublished;
+
+    private SearchResult searchResultForDraft;
+
+    private SearchResult searchResultForPublishedWithDraftAncestor;
+
+    /** returns URL for resource (using a method because persistentUrl is not available before construction) */
+    private String urlFor(String resourcePath) {
+        return persistentUrl + resourcePath;
+    }
+
+    @BeforeEach
+    void setup() {
+        searchResultForPublished = new SearchResult(
+                urlFor(publishedResource), null, null, null, null);
+        searchResultForDraft = new SearchResult(
+                urlFor(draftResource), null, null, null, null);
+        searchResultForPublishedWithDraftAncestor = new SearchResult(
+                urlFor(publishedResourceWithDraftAncestor), null, null, null, null);
+    }
 
     @Test
     public void findByLiteralWorks() throws RdfRepositoryException {
@@ -80,17 +111,30 @@ public class SearchServiceTest extends BaseIntegrationTest {
 
     @Test
     @WithAnonymousUser
-    void processSearchResultsIgnoresResourcesWithDraftParentsIfUnauthenticated() {
-        // given search results for a PUBLISHED resource with DRAFT parents (distribution3 in RdfMetadataMigration)
-        final String distribution3Uri = persistentUrl + "/distribution/distribution-3";
+    void draftResourcesAreNotProcessedForUnauthenticatedUser() {
+        // given mock search results
         final List<SearchResult> searchResults = List.of(
-                new SearchResult(distribution3Uri, null, null, null, null));
+                searchResultForDraft, searchResultForPublished, searchResultForPublishedWithDraftAncestor);
 
         // when the results are processed
-        final List<SearchResultDTO> dtos = searchService.processSearchResults(searchResults);
+        final List<SearchResultDTO> searchResultDTOS = searchService.processSearchResults(searchResults);
 
-        // then no results are returned
-        assertThat(dtos, is(empty()));
+        // then only the result for PUBLISHED resource with PUBLISHED ancestors is
+        assertThat(searchResultDTOS.size(), is(equalTo(1)));
+        assertThat(searchResultDTOS.getFirst().getUri(), is(equalTo(urlFor(publishedResource))));
     }
 
+    @Test
+    @WithMockUser
+    void draftResourcesAreProcessedForAuthenticatedUser() {
+        // given mock search results
+        final List<SearchResult> searchResults = List.of(
+                searchResultForDraft, searchResultForPublished, searchResultForPublishedWithDraftAncestor);
+
+        // when the results are processed
+        final List<SearchResultDTO> searchResultDTOS = searchService.processSearchResults(searchResults);
+
+        // then all corresponding DTOs are returned
+        assertThat(searchResultDTOS.size(), is(equalTo(searchResults.size())));
+    }
 }
