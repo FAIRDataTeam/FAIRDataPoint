@@ -31,7 +31,6 @@ import org.fairdatateam.fairdatapoint.common.error.ValidationException;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinition;
 import org.fairdatateam.fairdatapoint.resource.ContainerDefinition;
-import org.fairdatateam.fairdatapoint.user.User;
 import org.fairdatateam.fairdatapoint.resource.ResourceDefinitionService;
 import org.fairdatateam.fairdatapoint.rdf.schema.MetadataSchemaService;
 import org.fairdatateam.fairdatapoint.search.SearchFilterCache;
@@ -82,8 +81,6 @@ public class GenericController {
 
     private final MetadataSchemaService metadataSchemaService;
 
-    private final MetadataStateService metadataStateService;
-
     private final ResourceDefinitionService resourceDefinitionService;
 
     private final SearchFilterCache searchFilterCache;
@@ -124,7 +121,7 @@ public class GenericController {
         // 4. Enhance
         metadataEnhancer.enhanceWithResourceDefinition(entityUri, rd, resultRdf);
 
-        // 5. Get parents (stop at the first parent the user is not allowed to see)
+        // 5. Get parents
         while (true) {
             final IRI parentUri = getParent(entity, entityUri);
             if (parentUri == null) {
@@ -163,13 +160,14 @@ public class GenericController {
         resultRdf.addAll(entity);
 
         // 4. Check if it is DRAFT
-        metadataService.abortIfUserCannotAccessResource(entityUri);
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
+        metadataService.abortIfUserCannotAccessResource(entityUri, userIsAuthenticated);
 
         // 5. Filter children
         for (ContainerDefinition container : rd.getChildren()) {
             final IRI memberRelationUri = i(container.getRelationUri());
             for (Value childUri : getObjectsBy(entity, entityUri, memberRelationUri)) {
-                if (!metadataService.userCanSeeResource(i(childUri))) {
+                if (!metadataService.userCanSeeResource(i(childUri), userIsAuthenticated)) {
                     resultRdf.remove(entityUri, memberRelationUri, childUri);
                 }
             }
@@ -192,9 +190,8 @@ public class GenericController {
     ) throws MetadataServiceException {
         // 1. Check if user is authenticated
         //     - it can't be in SecurityConfig because the authentication is done based on content-type
-        final Optional<User> oUser = currentUserProvider.getCurrentUser();
-        if (oUser.isEmpty()) {
-            throw new ForbiddenException("You have to be login at first");
+        if (!currentUserProvider.isAuthenticated()) {
+            throw new ForbiddenException("Please log in first");
         }
 
         // 2. Init
@@ -381,13 +378,14 @@ public class GenericController {
         // Get the RDF-object URIs for the specified RDF-subject (entityUri) and RDF-predicate (relationUri),
         // filtered by access and sorted by title. For example, the full list of URIs (childUri) of all the dataset
         // resources that are part of our catalog.
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
         return entity.filter(entityUri, relationUri, null)
                 .stream()
                 .map(Statement::getObject)
                 .filter(Value::isIRI)
                 .map(value -> (IRI) value)
                 .filter(childUri -> getUrlPrefix(childUri).equals(childPrefix))
-                .filter(metadataService::userCanSeeResource)
+                .filter(childUri -> metadataService.userCanSeeResource(childUri, userIsAuthenticated))
                 .sorted(Comparator.comparing(
                         childUri -> titles.get(childUri.stringValue()),
                         // Default lexicographic order yields a stable "ABab". Case-insensitive order may yield "AaBb",
