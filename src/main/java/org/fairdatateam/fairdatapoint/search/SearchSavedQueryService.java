@@ -51,7 +51,7 @@ public class SearchSavedQueryService {
         final Optional<User> optionalUser = currentUserProvider.getCurrentUser();
         return repository
                 .findAll()
-                .parallelStream()
+                .stream()
                 .filter(savedQuery -> canSeeQuery(optionalUser, savedQuery))
                 .map(savedQuery -> mapper.toDTO(savedQuery))
                 .toList();

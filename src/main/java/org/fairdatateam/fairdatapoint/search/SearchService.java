@@ -129,7 +129,7 @@ public class SearchService {
         return settingsService
                 .getOrDefaults()
                 .getSearchFilters()
-                .parallelStream()
+                .stream()
                 .map(this::enrichItems)
                 .toList();
     }
@@ -192,7 +192,7 @@ public class SearchService {
                         )
                 )
                 .entrySet()
-                .parallelStream()
+                .stream()
                 .filter(entry -> isUsableForFilter(i(entry.getKey())))
                 .map(entry -> searchMapper.toResultDTO(entry.getKey(), entry.getValue()))
                 .collect(Collectors.toMap(SearchResultDTO::getUri, Function.identity()));

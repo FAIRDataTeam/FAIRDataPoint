@@ -445,7 +445,7 @@ public class MetadataSchemaService {
     public List<MetadataSchemaRemoteDTO> getRemoteSchemas(String fdpUrl) {
         return MetadataSchemaRetrievalUtils
                 .retrievePublishedMetadataSchemas(fdpUrl)
-                .parallelStream()
+                .stream()
                 .map(this::toRemoteSchema)
                 .toList();
     }
@@ -507,7 +507,7 @@ public class MetadataSchemaService {
         });
         metadataSchemaRepository.saveAll(toSave);
         return reqDtos
-                .parallelStream()
+                .stream()
                 .map(version -> metadataSchemaRepository.findByVersionUuid(version.getVersionUuid()).orElse(null))
                 .filter(Objects::nonNull)
                 .map(metadataSchemaMapper::toVersionDTO)

@@ -53,7 +53,7 @@ public class IndexSettingsService {
         return getOrDefaults()
                 .getPing()
                 .getDenyList()
-                .parallelStream()
+                .stream()
                 // todo: check parsed URL hostname against denyList instead of using regex
                 .anyMatch(pattern -> Pattern.matches(pattern, clientUrl));
     }
