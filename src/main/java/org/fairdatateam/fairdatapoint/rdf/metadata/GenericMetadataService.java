@@ -368,4 +368,8 @@ public class GenericMetadataService implements MetadataService {
         }
     }
 
+    /** Raises an exception if the current user is not allowed to see the specified resource. */
+    public void abortIfUserCannotAccessResource(IRI resourceUri) {
+        abortIfUserCannotAccessResource(resourceUri, currentUserProvider.isAuthenticated());
+    }
 }
