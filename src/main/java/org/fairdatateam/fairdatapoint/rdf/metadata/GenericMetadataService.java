@@ -334,11 +334,11 @@ public class GenericMetadataService implements MetadataService {
 
     /** Returns true if the resource and all its ancestors are in the PUBLISHED state. Recursive. */
     private boolean resourceIsPublished(IRI resourceUri) {
-        // short circuit if current resource is not public
+        // short circuit if current resource is not published
         if (!metadataStateService.get(resourceUri).getState().equals(MetadataState.PUBLISHED)) {
             return false;
         }
-        // at this point the current resource is public, but we need to check if ancestors are public too
+        // at this point the current resource is published, but we need to check if ancestors are published too
         Value parent = null;
         try {
             parent = getParent(read(resourceUri), resourceUri);
