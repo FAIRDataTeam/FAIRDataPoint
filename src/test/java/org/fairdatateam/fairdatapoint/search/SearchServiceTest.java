@@ -25,6 +25,7 @@ package org.fairdatateam.fairdatapoint.search;
 import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.model.Model;
 import org.fairdatateam.fairdatapoint.BaseIntegrationTest;
+import org.fairdatateam.fairdatapoint.common.util.KnownUUIDs;
 import org.fairdatateam.fairdatapoint.migration.triplestore.development.RdfMetadataFixtures;
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
 import org.fairdatateam.fairdatapoint.search.dto.SearchResultDTO;
@@ -114,7 +115,7 @@ public class SearchServiceTest extends BaseIntegrationTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(username = KnownUUIDs.USER_NIKOLA_UUID)
     void draftResourcesAreProcessedForAuthenticatedUser() {
         // all search results are included
         assertThat(processedSearchResultUris(), containsInAnyOrder(
