@@ -47,6 +47,7 @@ import static org.fairdatateam.fairdatapoint.acceptance.common.NotFoundTest.crea
 import static org.fairdatateam.fairdatapoint.acceptance.metadata.Common.assertEmptyMember;
 import static org.fairdatateam.fairdatapoint.acceptance.metadata.Common.assertEmptyState;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsEqual.equalTo;
 
@@ -117,6 +118,44 @@ public class List_GET extends WebIntegrationTest {
         assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
         assertEmptyMember(result.getBody().getMember());
         assertEmptyState(result.getBody().getState());
+    }
+
+    @Test
+    @DisplayName("HTTP 200: Draft (User is logged in)")
+    public void res200_draft() {
+        // GIVEN: catalog-2 is in state DRAFT
+        RequestEntity<Void> request = RequestEntity
+                .get(url("catalog-2"))
+                .header(HttpHeaders.AUTHORIZATION, ALBERT_TOKEN)
+                .header(HttpHeaders.ACCEPT, "application/json")
+                .build();
+        ParameterizedTypeReference<MetaDTO> responseType = new ParameterizedTypeReference<>() {
+        };
+
+        // WHEN:
+        ResponseEntity<MetaDTO> result = client.exchange(request, responseType);
+
+        // THEN:
+        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
+    }
+
+    @Test
+    @DisplayName("HTTP 403: Draft (User is not logged in)")
+    public void res403_draft() {
+        // GIVEN: catalog-2 is in state DRAFT
+        RequestEntity<Void> request = RequestEntity
+                .get(url("catalog-2"))
+                .header(HttpHeaders.ACCEPT, "application/json")
+                .build();
+        ParameterizedTypeReference<String> responseType = new ParameterizedTypeReference<>() {
+        };
+
+        // WHEN:
+        ResponseEntity<String> result = client.exchange(request, responseType);
+
+        // THEN: the meta route must not reveal a draft record (e.g. its title) to an anonymous caller
+        assertThat(result.getStatusCode(), is(equalTo(HttpStatus.FORBIDDEN)));
+        assertThat(result.getBody(), containsString("You are not allowed to view this record in state DRAFT"));
     }
 
     @Test
