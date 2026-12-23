@@ -23,12 +23,11 @@
 package org.fairdatateam.fairdatapoint.search;
 
 import org.fairdatateam.fairdatapoint.rdf.RdfRepositoryException;
+import org.fairdatateam.fairdatapoint.rdf.metadata.GenericMetadataService;
 import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataRdfRepository;
-import org.fairdatateam.fairdatapoint.common.error.ResourceNotFoundException;
-import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataState;
+import org.fairdatateam.fairdatapoint.security.CurrentUserProvider;
 import org.fairdatateam.fairdatapoint.settings.SettingsSearchFilter;
 import org.fairdatateam.fairdatapoint.search.dto.*;
-import org.fairdatateam.fairdatapoint.rdf.metadata.MetadataStateService;
 import org.fairdatateam.fairdatapoint.settings.SettingsService;
 import org.apache.commons.text.StrSubstitutor;
 import org.eclipse.rdf4j.model.IRI;
@@ -60,9 +59,11 @@ public class SearchService {
 
     private static String queryTemplate;
 
-    private final MetadataRdfRepository metadataRdfRepository;
+    private final CurrentUserProvider currentUserProvider;
 
-    private final MetadataStateService metadataStateService;
+    private final GenericMetadataService metadataService;
+
+    private final MetadataRdfRepository metadataRdfRepository;
 
     private final SearchMapper searchMapper;
 
@@ -77,15 +78,17 @@ public class SearchService {
      * Constructor (autowired)
      */
     public SearchService(
+            CurrentUserProvider currentUserProvider,
             MetadataRdfRepository metadataRdfRepository,
-            MetadataStateService metadataStateService,
+            GenericMetadataService metadataService,
             String persistentUrl,
             SearchMapper searchMapper,
             SearchFilterCache searchFilterCache,
             SettingsService settingsService
     ) {
+        this.currentUserProvider = currentUserProvider;
         this.metadataRdfRepository = metadataRdfRepository;
-        this.metadataStateService = metadataStateService;
+        this.metadataService = metadataService;
         this.persistentUrl = persistentUrl;
         this.searchMapper = searchMapper;
         this.searchFilterCache = searchFilterCache;
@@ -182,7 +185,9 @@ public class SearchService {
         }
     }
 
-    private List<SearchResultDTO> processSearchResults(List<SearchResult> results) {
+    List<SearchResultDTO> processSearchResults(List<SearchResult> results) {
+        // todo: looks like this can be simplified considerably
+        final boolean userIsAuthenticated = currentUserProvider.isAuthenticated();
         final Map<String, SearchResultDTO> resultDtos = results
                 .stream()
                 .collect(
@@ -193,7 +198,7 @@ public class SearchService {
                 )
                 .entrySet()
                 .parallelStream()
-                .filter(entry -> isUsableForFilter(i(entry.getKey())))
+                .filter(entry -> metadataService.userCanSeeResource(i(entry.getKey()), userIsAuthenticated))
                 .map(entry -> searchMapper.toResultDTO(entry.getKey(), entry.getValue()))
                 .collect(Collectors.toMap(SearchResultDTO::getUri, Function.identity()));
         return results
@@ -203,18 +208,6 @@ public class SearchService {
                 .map(resultDtos::get)
                 .filter(Objects::nonNull)
                 .toList();
-    }
-
-    private boolean isUsableForFilter(IRI iri) {
-        try {
-            return !metadataStateService
-                    .get(iri)
-                    .getState()
-                    .equals(MetadataState.DRAFT);
-        }
-        catch (ResourceNotFoundException exception) {
-            return true;
-        }
     }
 
     /**
