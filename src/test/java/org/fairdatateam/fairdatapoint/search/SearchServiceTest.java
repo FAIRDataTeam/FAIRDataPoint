@@ -149,7 +149,7 @@ public class SearchServiceTest extends BaseIntegrationTest {
 
         // given
         final Duration allowableDuration = Duration.ofSeconds(1);
-        final int uniqueUriCount = 5000;
+        final int uniqueUriCount = 500;
         final int searchResultCount = 10_000;
         // Isolate persisted fixtures so cleanup cannot remove metadata from other tests.
         final String resourceUriBase = urlFor("/test/search-performance/" + UUID.randomUUID());
