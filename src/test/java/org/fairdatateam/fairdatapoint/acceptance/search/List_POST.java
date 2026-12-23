@@ -48,16 +48,14 @@ public class List_POST extends WebIntegrationTest {
         return new SearchQueryDTO(query);
     }
 
-    @Test
-    @DisplayName("HTTP 200")
-    public void res200() {
+    private void assertDistributionResultCountForUser(String userToken, int expectedCount) {
         // GIVEN: Prepare data
-        SearchQueryDTO reqDto = reqDto("catalog");
+        SearchQueryDTO reqDto = reqDto("distribution");
 
-        // AND: Prepare request
+        // AND: Prepare request for authenticated user (non-admin)
         RequestEntity<SearchQueryDTO> request = RequestEntity
                 .post(url())
-                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
+                .header(HttpHeaders.AUTHORIZATION, userToken)
                 .accept(MediaType.APPLICATION_JSON)
                 .body(reqDto);
         ParameterizedTypeReference<List<SearchResultDTO>> responseType = new ParameterizedTypeReference<>() {
@@ -66,10 +64,21 @@ public class List_POST extends WebIntegrationTest {
         // WHEN:
         ResponseEntity<List<SearchResultDTO>> result = client.exchange(request, responseType);
 
-        // THEN (RdfMetadataMigration creates two catalogs, one PUBLISHED and one DRAFT, and admin should see both)
-        final int expectedCatalogCount = 2;
+        // THEN
         assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
-        assertThat(result.getBody().size(), is(equalTo(expectedCatalogCount)));
+        assertThat(result.getBody().size(), is(equalTo(expectedCount)));
+    }
+
+    @Test
+    public void authenticatedUserFindsAllPublishedAndDraftResults() {
+        // RdfMetadataMigration creates three distributions: 1 DRAFT, 1 PUBLISHED, and 1 PUBLISHED with DRAFT ancestor
+        assertDistributionResultCountForUser(NIKOLA_TOKEN, 3);
+    }
+
+    @Test
+    public void unauthenticatedUserFindsPublishedResults() {
+        // RdfMetadataMigration creates three distributions: 1 DRAFT, 1 PUBLISHED, and 1 PUBLISHED with DRAFT ancestor
+        assertDistributionResultCountForUser(null, 1);
     }
 
 }
