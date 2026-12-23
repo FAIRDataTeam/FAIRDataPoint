@@ -66,9 +66,10 @@ public class List_POST extends WebIntegrationTest {
         // WHEN:
         ResponseEntity<List<SearchResultDTO>> result = client.exchange(request, responseType);
 
-        // THEN:
+        // THEN (RdfMetadataMigration creates two catalogs, one PUBLISHED and one DRAFT, and admin should see both)
+        final int expectedCatalogCount = 2;
         assertThat(result.getStatusCode(), is(equalTo(HttpStatus.OK)));
-        assertThat(result.getBody().size(), is(equalTo(1)));
+        assertThat(result.getBody().size(), is(equalTo(expectedCatalogCount)));
     }
 
 }
