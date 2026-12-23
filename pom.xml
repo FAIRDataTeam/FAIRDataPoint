@@ -68,7 +68,7 @@
         <!-- https://docs.spring.io/spring-boot/appendix/dependency-versions/properties.html -->
         <jackson-bom-2.version>2.23.1</jackson-bom-2.version>
         <jackson-bom-3.version>3.3.1</jackson-bom-3.version>
-        <tomcat.version>11.0.29</tomcat.version>
+        <tomcat.version>11.0.30</tomcat.version>
 
         <!-- Transitive dependency override (todo: remove when #937 is fixed) -->
         <plexus-utils.version>3.6.2</plexus-utils.version>
